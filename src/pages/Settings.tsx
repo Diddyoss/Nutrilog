@@ -3,6 +3,15 @@ import { Download } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
 import { todayStr } from '../lib/date';
+import {
+  EXPORT_RANGE_LABELS,
+  EXPORT_RANGES,
+  exportFilename,
+  rangeBounds,
+  toCsv,
+  type ExportRange,
+} from '../lib/export';
+import { haptic } from '../lib/haptics';
 import type { FoodEntry, Profile, Units } from '../types';
 
 interface SettingsPageProps {
@@ -10,10 +19,19 @@ interface SettingsPageProps {
   onUpdateProfile: (patch: Partial<Profile>) => Promise<boolean>;
 }
 
-function csvEscape(v: unknown): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
+const EXPORT_COLUMNS = [
+  'log_date',
+  'meal',
+  'food_name',
+  'serving_size',
+  'calories',
+  'protein_g',
+  'carbs_g',
+  'fat_g',
+  'source',
+  'logged_at',
+] as const satisfies readonly (keyof FoodEntry)[];
+// log_date is published as "date" — the header earlier exports used.
 
 export function SettingsPage({ profile, onUpdateProfile }: SettingsPageProps) {
   const [override, setOverride] = useState(
@@ -21,6 +39,8 @@ export function SettingsPage({ profile, onUpdateProfile }: SettingsPageProps) {
   );
   const [resetArmed, setResetArmed] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportRange, setExportRange] = useState<ExportRange>('month');
+  const [exportDay, setExportDay] = useState(todayStr);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -64,32 +84,39 @@ export function SettingsPage({ profile, onUpdateProfile }: SettingsPageProps) {
   };
 
   const exportCsv = async () => {
+    const today = todayStr();
+    const bounds = rangeBounds(exportRange, today, exportDay);
     setExporting(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from('food_log')
-      .select('log_date, meal, food_name, serving_size, calories, protein_g, carbs_g, fat_g, source, logged_at')
+      .select(EXPORT_COLUMNS.join(', '))
       .order('log_date', { ascending: true })
       .order('logged_at', { ascending: true });
+    if (bounds.from) query = query.gte('log_date', bounds.from);
+    if (bounds.to) query = query.lte('log_date', bounds.to);
+    const { data, error } = await query;
     setExporting(false);
 
     if (error) {
       toast('Export failed');
       return;
     }
+    const rows = (data ?? []) as unknown as Pick<FoodEntry, (typeof EXPORT_COLUMNS)[number]>[];
+    if (rows.length === 0) {
+      toast('Nothing logged in that range');
+      return;
+    }
 
-    const header = 'date,meal,food_name,serving_size,calories,protein_g,carbs_g,fat_g,source,logged_at';
-    const rows = ((data ?? []) as FoodEntry[]).map((e) =>
-      [e.log_date, e.meal, e.food_name, e.serving_size, e.calories, e.protein_g, e.carbs_g, e.fat_g, e.source, e.logged_at]
-        .map(csvEscape)
-        .join(',')
-    );
-    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv' });
+    const blob = new Blob([toCsv(EXPORT_COLUMNS, rows, { log_date: 'date' })], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `nutrilog-export-${todayStr()}.csv`;
+    a.download = exportFilename(bounds, today);
     a.click();
-    URL.revokeObjectURL(url);
+    // Revoking synchronously can cancel the download in some browsers.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    haptic('success');
+    toast(`Exported ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`);
   };
 
   return (
@@ -174,9 +201,39 @@ export function SettingsPage({ profile, onUpdateProfile }: SettingsPageProps) {
         >
           {resetArmed ? "Tap again to clear today's log" : "Reset today's log"}
         </button>
+      </section>
+
+      <section className="card">
+        <div className="field">
+          <label className="field-label">Export food log as CSV</label>
+          <div className="segmented wrap">
+            {EXPORT_RANGES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={exportRange === r ? 'active' : ''}
+                onClick={() => setExportRange(r)}
+              >
+                {EXPORT_RANGE_LABELS[r]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {exportRange === 'day' && (
+          <div className="field">
+            <label className="field-label">Date</label>
+            <input
+              className="input"
+              type="date"
+              max={todayStr()}
+              value={exportDay}
+              onChange={(e) => e.target.value && setExportDay(e.target.value)}
+            />
+          </div>
+        )}
         <button className="btn btn-secondary btn-block" onClick={exportCsv} disabled={exporting} type="button">
           <Download size={16} />
-          {exporting ? 'Exporting…' : 'Export data as CSV'}
+          {exporting ? 'Exporting…' : 'Export CSV'}
         </button>
       </section>
     </div>

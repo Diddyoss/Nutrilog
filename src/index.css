@@ -281,7 +281,8 @@ select.input {
   background-repeat: no-repeat;
 }
 
-input[type='time'].input {
+input[type='time'].input,
+input[type='date'].input {
   color-scheme: dark;
 }
 

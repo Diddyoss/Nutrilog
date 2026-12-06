@@ -59,7 +59,7 @@ Layering rules (enforced by convention, keep them):
 
 **Testing:** Vitest (chosen because Vite is already the toolchain — reuses `vite.config.ts`,
 no separate transform pipeline). Tests are co-located as `<module>.test.ts` next to their
-source, currently `src/lib/{calculations,units,date,db}.test.ts`. Run `npm test` (single
+source, currently `src/lib/{calculations,units,date,db,trends,export}.test.ts`. Run `npm test` (single
 pass) or `npx vitest` (watch mode). **Adoption ratchet:** every bug fix gets a regression
 test (written to fail on the pre-fix code); every new pure function in `src/lib/` gets
 tests added with it. No numeric coverage target — the ratchet is the policy.
@@ -157,7 +157,7 @@ Hard rules (skill: `database-schema-evolution`):
 
 | Gap | Fix with |
 |---|---|
-| Only `src/lib/{calculations,units,date,db}` tested; other `src/lib/*` and all of `src/hooks/`, `src/components/`, `src/pages/`, `api/*` still untested | `test-harness-bootstrap` (rank next tests by the tier list; hooks/components are Tier 4 — extract pure logic first) |
+| Only `src/lib/{calculations,units,date,db,trends,export}` tested; other `src/lib/*` and all of `src/hooks/`, `src/components/`, `src/pages/`, `api/*` still untested | `test-harness-bootstrap` (rank next tests by the tier list; hooks/components are Tier 4 — extract pure logic first) |
 | No lint/format config — the next CI rung (CI itself is green) | `ci-and-quality-tooling` step 6 |
 | CI on direct pushes to `main` is advisory (deploy races the check); no branch protection | human decision — see the CI note in Commands |
 | `coach_log` missing from `migrations/` | `database-schema-evolution` (backfill as 005 if older deployments matter) |
