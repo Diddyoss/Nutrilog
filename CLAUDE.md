@@ -1,9 +1,10 @@
 # NutriLog — Project Guide
 
-Personal nutrition and calorie tracker: food logging (barcode scan, AI photo analysis,
-text search, manual entry), micronutrient/fatty-acid tracking, supplements, activity
-(calories burned; net = food − burned), weight trends, BMR/TDEE targets, and an AI
-nutrition coach with Singapore food context.
+Personal nutrition and calorie tracker: food logging (barcode scan, AI photo analysis
+incl. several photos at once, text search, manual entry, and a personal "My Foods"
+library for re-logging), micronutrient/fatty-acid tracking, supplements, activity
+(calories burned; net = food − burned), weight trends, BMR/TDEE targets that update
+when weight is logged, and CSV export. (The AI coach was removed in October 2026.)
 
 **Live on Vercel for daily personal use. `main` is production — every push deploys.**
 Agent sessions have no Supabase/Vercel/OpenRouter dashboard credentials: anything
@@ -13,54 +14,64 @@ requiring a dashboard must be written up as numbered steps for a human (see Ops 
 
 ```
 api/                    Vercel serverless functions (the ONLY place secrets are used)
-  analyze-food.ts       POST photo → OpenRouter vision model → nutrition JSON (max_tokens 750)
-  coach.ts              POST chat turn → primary model, fallback on failure (max_tokens 400)
+  analyze-food.ts       POST photo → OpenRouter vision model → nutrition JSON (max_tokens 750).
+                        Requires the caller's Supabase session + a per-user daily cap
+                        (AI_DAILY_LIMIT, counted in ai_usage) — it spends paid credits
   search-food.ts        GET barcode/text → OpenFoodFacts proxy + unit normalization
+  __tests__/            Endpoint tests (excluded from deploys via .vercelignore)
 src/
   App.tsx               App shell. NO router — manual tab state (useState<Tab>)
   types.ts              Central types. Row types mirror DB columns 1:1 — change with schema
-  pages/                Today, History, CoachPage, Profile, Settings, Onboarding
-  components/           22 presentational/interactive components (modals, charts, tabs)
-  hooks/                ALL Supabase data access lives here (useFoodLog, useProfile,
-                        useSupplementLog, useActivityLog, useCoach) — UI never queries
-                        directly — plus UI interaction hooks (useExitTransition, usePresence,
-                        useDragDismiss, useMountAnimation, useScrollLock, useEscapeKey,
-                        useKeyboardInset)
+  pages/                Today, History, Profile, Settings, Onboarding
+  components/           Presentational/interactive components. Shared primitives:
+                        Modal (bottom-sheet dialog: scroll-lock, Escape, exit animation),
+                        Presence (keeps an overlay mounted through its exit), Portal
+                        (anything position:fixed renders under <body>), ConfirmDeleteButton
+  hooks/                ALL Supabase data access lives here (useDailyLog = shared per-day
+                        CRUD behind useFoodLog/useSupplementLog/useActivityLog; useProfile,
+                        useWeightLog, useCustomFoods) — UI never queries directly — plus UI
+                        interaction hooks (usePresence, useDragDismiss, useMountAnimation,
+                        useScrollLock, useEscapeKey, useConfirmTap)
   lib/
     supabase.ts         Client + ensureSession() (anonymous sign-in on first launch)
-    api.ts              Client for the food endpoints (/api/analyze-food, /api/search-food);
-                        coerces every LLM/upstream field. (useCoach.ts calls /api/coach itself)
+    api.ts              ONLY client for /api/* (analyze-food, search-food); coerces every
+                        LLM/upstream field
     db.ts               Graceful-degradation helpers (missing column/table detection)
     calculations.ts     BMR (Mifflin-St Jeor), TDEE, goal adjustments, macro splits
     nutrientReference.ts Nutrient key registry (ALL_NUTRIENT_KEYS) + display groups
+    stats.ts            Daily intake/burn series and weekly summaries (History)
+    trends.ts           Chart periods (1W/1M/3M/All) + weekly aggregation
+    export.ts           CSV export ranges, filenames, RFC 4180 escaping
+    customFoods.ts, photoBatch.ts, serving.ts, meals.ts   My Foods rules, multi-photo
+                        batching, serving parsing, meal constants
+    haptics.ts, motion.ts   Vibration patterns (no-op where unsupported) + reduced-motion
     date.ts, units.ts, image.ts   Date keys, metric/imperial, photo compression
 supabase/
   schema.sql            CANONICAL full schema snapshot (see Database rules below)
-  migrations/           Incremental migrations 002–004 (001 never existed)
+  migrations/           Incremental migrations 002–006 (001 never existed)
 ```
 
 Layering rules (enforced by convention, keep them):
 - UI components → hooks → Supabase. No component queries Supabase directly.
-- Client → serverless via `src/lib/api.ts` for food endpoints; the one exception is
-  `useCoach.ts`, which fetches `/api/coach` directly (and best-effort logs each exchange
-  to `coach_log` client-side — logging must never break the chat).
+- Client → serverless only via `src/lib/api.ts`.
+- Overlays: conditional renders go through `<Presence show=…>` and dialogs use `<Modal>`, so
+  every close path animates and scroll-lock/Escape come for free. Don't hand-roll overlays.
 - `src/types.ts` mirrors the DB; any schema change updates it in the same commit.
 
 ## Commands
 
 | Command | What it does | Caveats |
 |---|---|---|
-| `npm run dev` | Vite dev server, frontend only | **`/api/*` is NOT served** — scan/photo/search/coach fail. No Vite proxy exists. |
+| `npm run dev` | Vite dev server, frontend only | **`/api/*` is NOT served** — scan/photo/search fail. No Vite proxy exists. |
 | `npx vercel dev` | Full stack incl. serverless functions | Needs `OPENROUTER_API_KEY` in `.env` |
 | `npm run build` | `tsc && vite build` | Typecheck gates the build — **but only `src/`** (see warning) |
 | `npm run preview` | Serve the built bundle | Frontend only, same `/api` caveat |
-| `npm test` | `vitest run` — single-pass unit tests for `src/lib/*` | Also runs in CI on every push. No lint script yet (see Known gaps). |
+| `npm test` | `vitest run` — unit tests for `src/lib/*` and `api/*` | Also runs in CI on every push. `test:watch` / `test:coverage` also exist. No lint script yet. |
 | `npm run typecheck` | All three tsconfigs: `src/` + `api/` + `vite.config.ts` | This, not `npm run build`, is the full typecheck. Runs in CI. |
 
-**Testing:** Vitest (chosen because Vite is already the toolchain — reuses `vite.config.ts`,
-no separate transform pipeline). Tests are co-located as `<module>.test.ts` next to their
-source, currently `src/lib/{calculations,units,date,db,trends,export}.test.ts`. Run `npm test` (single
-pass) or `npx vitest` (watch mode). **Adoption ratchet:** every bug fix gets a regression
+**Testing:** Vitest (Vite is already the toolchain — the `test` block lives in
+`vite.config.ts`, typed via `vitest/config`). Tests live in `__tests__/` beside their
+source: `src/lib/__tests__/*.test.ts` (one per lib module) and `api/__tests__/`. **Adoption ratchet:** every bug fix gets a regression
 test (written to fail on the pre-fix code); every new pure function in `src/lib/` gets
 tests added with it. No numeric coverage target — the ratchet is the policy.
 
@@ -77,32 +88,34 @@ the real gate would be branch protection requiring the check on PRs.
 |---|---|---|---|
 | `VITE_SUPABASE_URL` | client (bundled) | yes | Safe to expose only because of RLS |
 | `VITE_SUPABASE_ANON_KEY` | client (bundled) | yes | Same |
-| `OPENROUTER_API_KEY` | server only | yes | Used by `analyze-food` + `coach` |
+| `OPENROUTER_API_KEY` | server only | yes | Used by `analyze-food` |
 | `OPENROUTER_MODEL` | server only | no | Vision model for photo analysis; default `google/gemini-3-flash-preview` |
-| `COACH_MODEL` | server only | no | Coach primary; default `deepseek/deepseek-v4-flash` |
-| `COACH_FALLBACK_MODEL` | server only | no | Coach fallback; default `google/gemini-3-flash-preview` |
+| `AI_DAILY_LIMIT` | server only | no | Photo analyses per user per rolling 24h; default `30` |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` | server only | no | analyze-food's session check; falls back to the `VITE_` pair. Refuses requests if neither is set |
 | `VERCEL_URL` | server, auto | — | Set by Vercel; used for HTTP-Referer |
 
 Rules:
 - A server-side var must **never** gain a `VITE_` prefix — `VITE_*` is bundled into the
   client and public. This is the whole reason `/api` exists.
-- This table is the authoritative env list; `.env.example` mirrors it (all six vars).
+- This table is the authoritative env list; `.env.example` mirrors it.
 - `src/lib/supabase.ts` falls back to `http://localhost:54321` / `'missing-key'` when
   unset — misconfiguration fails at **runtime**, not build time.
 
 ## Database — read before touching schema
 
-Six tables, all with RLS + owner policy + `user_id uuid not null default auth.uid()`:
-`user_profile`, `food_log`, `weight_log`, `supplement_log`, `activity_log`, `coach_log`.
-`food_log`/`supplement_log` carry ~20 micronutrient/fatty-acid columns each. Indexes on
-`(user_id, log_date)` (coach_log: `(user_id, created_at)`).
+Seven tables, all with RLS + owner policy + `user_id uuid not null default auth.uid()`:
+`user_profile`, `food_log`, `weight_log`, `supplement_log`, `activity_log`, `custom_food`
+(My Foods, migration 005), `ai_usage` (photo-analysis counter, migration 006).
+`food_log`/`supplement_log` carry ~20 micronutrient/fatty-acid columns each.
+Production databases created before October 2026 also still hold an orphaned
+`coach_log` table from the removed coach; nothing reads it, and schema.sql no longer
+creates it.
 
 Hard rules (skill: `database-schema-evolution`):
 1. `supabase/schema.sql` is the **canonical snapshot**. Any migration must update it in
    the same commit so a fresh install from schema.sql alone reaches the same end state.
 2. `supabase/migrations/` is incremental and partial: **001 never existed** (baseline =
-   schema.sql) and **coach_log has no migration** (it shipped via schema.sql). Numbering
-   continues from 005.
+   schema.sql). Numbering continues from 007.
 3. Migrations are **applied by a human pasting SQL into the Supabase dashboard SQL
    editor** — there is no runner, no Supabase CLI config. Therefore every migration must
    be idempotent (`create table if not exists`, `add column if not exists`) and safe to
@@ -131,10 +144,11 @@ Hard rules (skill: `database-schema-evolution`):
   migrations — schema.sql is the complete baseline), then enable
   Authentication → Sign In / Up → **Allow anonymous sign-ins**.
 - **Health check without credentials:** `curl -s https://<prod-domain>/api/search-food?query=apple`
-  should return JSON results; `curl -s -X POST https://<prod-domain>/api/coach` should
-  return a 400 JSON error (proves the function is up). The SPA loading = frontend fine.
-- **Cost monitoring:** (human) OpenRouter dashboard → usage. In-app: `coach_log` stores
-  `model` + `total_tokens` per exchange and is queryable via the app's own Supabase access.
+  should return JSON results; `curl -s -X POST https://<prod-domain>/api/analyze-food`
+  should return a 400 "No image provided" (proves the function is up, spends nothing).
+  The SPA loading = frontend fine.
+- **Cost monitoring:** (human) OpenRouter dashboard → usage. In-app: `ai_usage` holds one
+  row per photo analysed, queryable via the app's own Supabase access.
 
 ## Conventions
 
@@ -145,22 +159,22 @@ Hard rules (skill: `database-schema-evolution`):
   `git-workflow-hygiene`).
 - **Never trust LLM output:** every field from `/api/analyze-food` and search results is
   coerced (`toNum`, string checks) in `src/lib/api.ts`. Keep that pattern for new fields.
-- **Cost caps are deliberate:** `max_tokens: 750` (analyze-food), `max_tokens: 400`
-  (coach). Preserve or consciously re-decide them when editing these calls (skill:
-  `llm-feature-engineering`).
+- **Cost caps are deliberate:** `max_tokens: 750` and the per-user `AI_DAILY_LIMIT` on
+  analyze-food. Preserve or consciously re-decide them when editing it (skills:
+  `llm-feature-engineering`, `security-audit`).
+- **Motion respects reduced motion:** CSS motion is cancelled globally by the
+  reduced-motion media query; JS-driven motion must check `prefersReducedMotion()`.
 - **Errors to users are friendly strings**, upstream detail is truncated (`slice(0, 300)`
   / `slice(0, 600)`) — never pass raw upstream bodies through.
-- **Singapore context** in the coach system prompt (local dishes are first-class) is a
-  product decision, not an accident. Don't "clean it up".
 
 ## Known gaps (each has a skill that fixes it)
 
 | Gap | Fix with |
 |---|---|
-| Only `src/lib/{calculations,units,date,db,trends,export}` tested; other `src/lib/*` and all of `src/hooks/`, `src/components/`, `src/pages/`, `api/*` still untested | `test-harness-bootstrap` (rank next tests by the tier list; hooks/components are Tier 4 — extract pure logic first) |
+| Every `src/lib/*` module and `api/analyze-food` are tested; `src/hooks/`, `src/components/`, `src/pages/`, `api/search-food` are not | `test-harness-bootstrap` (hooks/components are Tier 4 — extract pure logic first) |
 | No lint/format config — the next CI rung (CI itself is green) | `ci-and-quality-tooling` step 6 |
 | CI on direct pushes to `main` is advisory (deploy races the check); no branch protection | human decision — see the CI note in Commands |
-| `coach_log` missing from `migrations/` | `database-schema-evolution` (backfill as 005 if older deployments matter) |
+| Orphaned `coach_log` table in pre-October production DBs | `database-schema-evolution` (a 007 `drop table if exists` once its rows are no longer wanted — human decision) |
 
 ## Skill index — when to reach for what
 

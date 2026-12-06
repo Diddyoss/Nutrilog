@@ -1,13 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import type { Tab } from './components/BottomNav';
 import { Today } from './pages/Today';
 import { History } from './pages/History';
-import { CoachPage } from './pages/CoachPage';
 import { ProfilePage } from './pages/Profile';
 import { SettingsPage } from './pages/Settings';
 import { Onboarding } from './pages/Onboarding';
-import { useKeyboardInset } from './hooks/useKeyboardInset';
 import { useProfile } from './hooks/useProfile';
 import { isSupabaseConfigured } from './lib/supabase';
 
@@ -52,7 +50,15 @@ function ErrorScreen({ onRetry }: { onRetry: () => void }) {
 export default function App() {
   const { profile, status, reload, saveProfile, updateProfile } = useProfile();
   const [tab, setTab] = useState<Tab>('today');
-  useKeyboardInset(); // mirrors the on-screen keyboard into --keyboard-inset
+  const [addRequested, setAddRequested] = useState(false);
+  const onAddHandled = useCallback(() => setAddRequested(false), []);
+
+  // The nav + logs against the day on screen: the selected day on History,
+  // otherwise today (switching there first).
+  const requestAddFood = () => {
+    if (tab !== 'history') setTab('today');
+    setAddRequested(true);
+  };
 
   if (!isSupabaseConfigured) return <SetupNotice />;
   if (status === 'loading') return <Splash />;
@@ -62,15 +68,18 @@ export default function App() {
   return (
     <div className="app">
       <main>
-        {tab === 'today' && <Today profile={profile} />}
-        {tab === 'history' && <History profile={profile} />}
-        {tab === 'coach' && <CoachPage profile={profile} />}
+        {tab === 'today' && (
+          <Today profile={profile} addRequested={addRequested} onAddHandled={onAddHandled} />
+        )}
+        {tab === 'history' && (
+          <History profile={profile} addRequested={addRequested} onAddHandled={onAddHandled} />
+        )}
         {tab === 'profile' && (
           <ProfilePage profile={profile} onSaveProfile={saveProfile} onUpdateProfile={updateProfile} />
         )}
         {tab === 'settings' && <SettingsPage profile={profile} onUpdateProfile={updateProfile} />}
       </main>
-      <BottomNav tab={tab} onChange={setTab} />
+      <BottomNav tab={tab} onChange={setTab} onAddFood={requestAddFood} />
     </div>
   );
 }

@@ -42,22 +42,26 @@ export function CaloriesChart({ days, target, rangeLabel }: CaloriesChartProps) 
               y={barY(i)}
               width={barW}
               height={Math.max(0, h)}
-              rx="1"
+              rx={Math.min(3, barW / 2)}
             />
           );
         })}
-        {/* Full-height invisible hit zones so bars are tappable at any height. */}
-        {days.map((d, i) => (
-          <rect
-            key={`hit-${d.date}`}
-            className="chart-hit"
-            x={barX(i) - gap / 2}
-            y={0}
-            width={barW + gap}
-            height={H}
-            onClick={() => setActive(active === i ? null : i)}
-          />
-        ))}
+        {/* Full-height invisible hit zones so bars are tappable at any height.
+            Grouped so they aren't <rect> siblings of the bars — the last bar
+            (today) is highlighted via .cal-bar:last-of-type. */}
+        <g>
+          {days.map((d, i) => (
+            <rect
+              key={`hit-${d.date}`}
+              className="chart-hit"
+              x={barX(i) - gap / 2}
+              y={0}
+              width={barW + gap}
+              height={H}
+              onClick={() => setActive(active === i ? null : i)}
+            />
+          ))}
+        </g>
         {active !== null && days[active] && (
           <ChartTip
             x={barX(active) + barW / 2}

@@ -1,12 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ProfileWizard } from '../components/ProfileWizard';
 import { WeightChart } from '../components/WeightChart';
 import { useToast } from '../components/Toast';
-import { ACTIVITY_LABELS, GOAL_LABELS } from '../lib/calculations';
-import { addDays, toDateStr, todayStr } from '../lib/date';
-import { formatHeight, formatWeight, lbsToKg, round1 } from '../lib/units';
+import {
+  ACTIVITY_LABELS,
+  GOAL_LABELS,
+  isValidWeightKg,
+  toProfileInput,
+  WEIGHT_KG_MAX,
+  WEIGHT_KG_MIN,
+} from '../lib/calculations';
+import { todayStr } from '../lib/date';
+import { formatHeight, formatWeight, kgToLbs, lbsToKg, round1 } from '../lib/units';
 import { supabase } from '../lib/supabase';
-import type { Profile, ProfileInput, WeightEntry } from '../types';
+import { Modal } from '../components/Modal';
+import { Presence } from '../components/Presence';
+import { useWeightLog } from '../hooks/useWeightLog';
+import type { Profile, ProfileInput } from '../types';
 
 interface ProfilePageProps {
   profile: Profile;
@@ -17,29 +27,10 @@ interface ProfilePageProps {
 export function ProfilePage({ profile, onSaveProfile, onUpdateProfile }: ProfilePageProps) {
   const [name, setName] = useState(profile.name ?? '');
   const [editing, setEditing] = useState(false);
-  const [weights, setWeights] = useState<WeightEntry[]>([]);
+  const { weights, reload: reloadWeights } = useWeightLog(30);
   const [weightInput, setWeightInput] = useState('');
   const [savingWeight, setSavingWeight] = useState(false);
   const { toast } = useToast();
-
-  const loadWeights = useCallback(async () => {
-    const from = toDateStr(addDays(new Date(), -30));
-    const { data } = await supabase
-      .from('weight_log')
-      .select('id, log_date, weight_kg')
-      .gte('log_date', from)
-      .order('log_date', { ascending: true })
-      .order('logged_at', { ascending: true });
-
-    // keep the latest entry per day
-    const byDay = new Map<string, WeightEntry>();
-    for (const row of (data ?? []) as WeightEntry[]) byDay.set(row.log_date, row);
-    setWeights([...byDay.values()]);
-  }, []);
-
-  useEffect(() => {
-    loadWeights();
-  }, [loadWeights]);
 
   const saveName = async () => {
     const trimmed = name.trim();
@@ -51,18 +42,36 @@ export function ProfilePage({ profile, onSaveProfile, onUpdateProfile }: Profile
     const v = parseFloat(weightInput);
     if (!Number.isFinite(v) || v <= 0) return;
     const kg = round1(profile.units === 'imperial' ? lbsToKg(v) : v);
+    // Logged weight now drives targets, so reject typos before they skew them.
+    if (!isValidWeightKg(kg)) {
+      toast(
+        profile.units === 'imperial'
+          ? `Enter a weight between ${Math.round(kgToLbs(WEIGHT_KG_MIN))} and ${Math.round(kgToLbs(WEIGHT_KG_MAX))} lbs`
+          : `Enter a weight between ${WEIGHT_KG_MIN} and ${WEIGHT_KG_MAX} kg`
+      );
+      return;
+    }
     setSavingWeight(true);
     const { error } = await supabase
       .from('weight_log')
       .insert({ log_date: todayStr(), weight_kg: kg });
-    setSavingWeight(false);
     if (error) {
+      setSavingWeight(false);
       toast('Could not log weight');
       return;
     }
     setWeightInput('');
-    toast('Weight logged');
-    loadWeights();
+    reloadWeights();
+
+    // Today's weight becomes the profile weight, so targets follow it.
+    // saveProfile recalculates targets and keeps any calorie override.
+    if (kg !== round1(profile.weight_kg)) {
+      const ok = await onSaveProfile({ ...toProfileInput(profile), weight_kg: kg });
+      toast(ok ? 'Weight logged — targets updated' : 'Weight logged, but targets were not updated');
+    } else {
+      toast('Weight logged');
+    }
+    setSavingWeight(false);
   };
 
   const target = profile.calorie_override ?? profile.calorie_target;
@@ -165,30 +174,21 @@ export function ProfilePage({ profile, onSaveProfile, onUpdateProfile }: Profile
         <WeightChart entries={weights} units={profile.units} />
       </section>
 
-      {editing && (
-        <div className="modal-overlay" onClick={() => setEditing(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Edit profile</h2>
-            <ProfileWizard
-              initial={{
-                sex: profile.sex,
-                age: profile.age,
-                height_cm: profile.height_cm,
-                weight_kg: profile.weight_kg,
-                goal: profile.goal,
-                activity_level: profile.activity_level,
-              }}
-              defaultUnits={profile.units}
-              submitLabel="Recalculate targets"
-              onCancel={() => setEditing(false)}
-              onComplete={async (input) => {
-                const ok = await onSaveProfile(input);
-                if (ok) setEditing(false);
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <Presence show={editing}>
+        <Modal onClose={() => setEditing(false)}>
+          <h2 className="modal-title">Edit profile</h2>
+          <ProfileWizard
+            initial={toProfileInput(profile)}
+            defaultUnits={profile.units}
+            submitLabel="Recalculate targets"
+            onCancel={() => setEditing(false)}
+            onComplete={async (input) => {
+              const ok = await onSaveProfile(input);
+              if (ok) setEditing(false);
+            }}
+          />
+        </Modal>
+      </Presence>
     </div>
   );
 }

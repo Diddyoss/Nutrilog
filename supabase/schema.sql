@@ -154,22 +154,71 @@ create policy "Users manage own activity log" on public.activity_log
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- Coach conversation log (one row per user/assistant exchange)
-create table if not exists public.coach_log (
+-- Saved custom foods ("My Foods") — manually entered foods, re-loggable with one tap (see migration 005)
+create table if not exists public.custom_food (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  user_message text not null,
-  assistant_reply text not null,
-  model text,
-  total_tokens integer,
-  created_at timestamptz default now()
+  food_name text not null,
+  serving_size text,
+  calories integer not null,
+  protein_g numeric default 0,
+  carbs_g numeric default 0,
+  fat_g numeric default 0,
+  vitamin_a_mcg numeric default 0,
+  vitamin_c_mg numeric default 0,
+  vitamin_d_mcg numeric default 0,
+  vitamin_e_mg numeric default 0,
+  vitamin_k_mcg numeric default 0,
+  vitamin_b6_mg numeric default 0,
+  vitamin_b12_mcg numeric default 0,
+  folate_mcg numeric default 0,
+  calcium_mg numeric default 0,
+  iron_mg numeric default 0,
+  magnesium_mg numeric default 0,
+  potassium_mg numeric default 0,
+  zinc_mg numeric default 0,
+  sodium_mg numeric default 0,
+  saturated_fat_g numeric default 0,
+  unsaturated_fat_g numeric default 0,
+  trans_fat_g numeric default 0,
+  fiber_g numeric default 0,
+  omega_3_g numeric default 0,
+  omega_6_g numeric default 0,
+  monounsaturated_fat_g numeric default 0,
+  polyunsaturated_fat_g numeric default 0,
+  use_count integer not null default 1,
+  last_used_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (user_id, food_name)
 );
 
-create index if not exists coach_log_user_created_idx on public.coach_log (user_id, created_at);
+create index if not exists custom_food_user_last_used_idx
+  on public.custom_food (user_id, last_used_at desc);
 
-alter table public.coach_log enable row level security;
+alter table public.custom_food enable row level security;
 
-create policy "Users manage own coach log" on public.coach_log
+create policy "Users manage own custom foods" on public.custom_food
   for all to authenticated
   using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- AI photo analysis usage — enforces a per-user daily limit (see migration 006)
+create table if not exists public.ai_usage (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  kind text not null default 'photo',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists ai_usage_user_created_idx on public.ai_usage (user_id, created_at);
+
+alter table public.ai_usage enable row level security;
+
+-- Read and insert only: without update/delete a user can't erase usage to dodge the limit.
+create policy "Users read own AI usage" on public.ai_usage
+  for select to authenticated
+  using (auth.uid() = user_id);
+
+create policy "Users record own AI usage" on public.ai_usage
+  for insert to authenticated
   with check (auth.uid() = user_id);

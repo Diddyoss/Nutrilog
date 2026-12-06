@@ -1,26 +1,36 @@
-/* ============ NutriLog design system — black & white technical ============ */
+/* ============ NutriLog design system — modern dark, monochrome ============ */
 
 :root {
-  --bg-primary: #000000;
-  --bg-secondary: #0a0a0a;
-  --bg-card: #111111;
-  --bg-elevated: #1a1a1a;
-  --border: #2a2a2a;
-  --border-subtle: #1a1a1a;
-  --text-primary: #ffffff;
-  --text-secondary: #a0a0a0;
-  --text-muted: #606060;
-  --accent: #ffffff;
-  --accent-dim: #404040;
-  --success: #ffffff;
-  --warning: #888888;
-  --danger: #ffffff;
-  --ring-track: #1a1a1a;
-  --ring-fill: #ffffff;
-  --ring-over: #606060;
-  --macro-protein: #ff5c5c;
-  --macro-carbs: #4c9aff;
-  --macro-fat: #ffd24c;
+  /* Surfaces, darkest to lightest. Layered charcoal rather than pure black. */
+  --bg-primary: #0b0b0d;
+  --bg-secondary: #141417;
+  --bg-card: #161619;
+  --bg-elevated: #222226;
+  --bg-input: #1c1c20;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-subtle: rgba(255, 255, 255, 0.055);
+  --text-primary: #f4f4f6;
+  --text-secondary: #a3a3ad;
+  --text-muted: #6c6c76;
+  /* Monochrome accent: near-white actions on dark, dark ink on top of them. */
+  --accent: #f4f4f6;
+  --accent-ink: #0b0b0d;
+  --accent-dim: #3a3a41;
+  --success: #f4f4f6;
+  --warning: #c9c9d1;
+  --danger: #f4f4f6;
+  --ring-track: #232328;
+  --ring-fill: #f4f4f6;
+  --ring-over: #8b8b95;
+  /* Colour is reserved for data. */
+  --macro-protein: #ff7a7a;
+  --macro-carbs: #6aa8ff;
+  --macro-fat: #f6c453;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --shadow-raised: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --nav-height: 64px;
   /* damped-spring easing for transitional motion */
   --spring: cubic-bezier(0.34, 1.4, 0.44, 1);
   --spring-soft: cubic-bezier(0.32, 0.72, 0, 1);
@@ -41,8 +51,9 @@ body,
 body {
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  font-size: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  font-size: 15px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -68,34 +79,34 @@ code {
 /* ============ Typography ============ */
 
 .stat-giant {
-  font-size: 48px;
+  font-size: 52px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
 }
 
 .page-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
 .body-text {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
 }
 
 .caption {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text-secondary);
 }
 
 .micro-label {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .muted {
@@ -122,9 +133,9 @@ code {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
-  animation: pageSpring 480ms var(--spring-soft) both;
+  gap: 16px;
+  padding: 12px 16px calc(var(--nav-height) + 40px + env(safe-area-inset-bottom));
+  animation: pageSpring 480ms var(--spring-soft) backwards;
 }
 
 /* Damped-spring entrance: overshoots slightly, settles back — runs on every tab switch. */
@@ -149,18 +160,18 @@ code {
 .page-header {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-top: 8px;
+  gap: 2px;
+  padding: 12px 4px 4px;
 }
 
 .card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .fullscreen-center {
@@ -203,22 +214,22 @@ code {
 /* ============ Buttons & inputs ============ */
 
 .btn {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 8px;
-  font-size: 14px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: var(--radius-control);
+  font-size: 15px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: none;
-  transition: opacity 120ms ease, transform 180ms var(--spring-soft);
+  transition: opacity 120ms ease, transform 120ms ease, background 150ms ease;
 }
 
 .btn:active {
-  opacity: 0.7;
-  transform: scale(0.97);
+  opacity: 0.8;
+  transform: scale(0.98);
 }
 
 .btn:disabled {
@@ -228,12 +239,12 @@ code {
 
 .btn-primary {
   background: var(--accent);
-  color: #000;
+  color: var(--accent-ink);
 }
 
 .btn-secondary {
-  background: transparent;
-  border: 1px solid var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
   color: var(--text-primary);
 }
 
@@ -243,32 +254,42 @@ code {
 
 .input {
   width: 100%;
-  min-height: 44px;
-  background: var(--bg-secondary);
+  min-height: 48px;
+  background: var(--bg-input);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   color: var(--text-primary);
-  padding: 0 12px;
-  font-size: 14px;
+  padding: 0 14px;
+  font-size: 16px; /* 16px stops iOS zooming into focused inputs */
   appearance: none;
-}
-
-.input {
-  transition: border-color 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .input:focus {
   outline: none;
-  border-color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07);
 }
 
 .input::placeholder {
   color: var(--text-muted);
 }
 
+/* Native number spinners render as bright boxes on dark inputs; values are typed anyway. */
+.input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.input[type='number']::-webkit-inner-spin-button,
+.input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .textarea {
-  min-height: 64px;
-  padding: 10px 12px;
+  min-height: 72px;
+  padding: 12px 14px;
   resize: none;
   line-height: 1.4;
 }
@@ -289,15 +310,13 @@ input[type='date'].input {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .field-label {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .field-label-row {
@@ -320,9 +339,9 @@ input[type='date'].input {
 
 .segmented {
   display: flex;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
   padding: 3px;
   gap: 3px;
 }
@@ -334,27 +353,29 @@ input[type='date'].input {
 
 .segmented button {
   flex: 1;
-  min-height: 38px;
-  border-radius: 6px;
+  min-height: 40px;
+  border-radius: 9px;
   background: transparent;
   border: none;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
+  transition: background 150ms ease, color 150ms ease;
 }
 
 .segmented button.active {
-  background: var(--accent);
-  color: #000;
+  background: var(--accent-dim);
+  color: var(--text-primary);
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .unit-toggle {
   display: flex;
   gap: 2px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   padding: 2px;
 }
 
@@ -370,8 +391,8 @@ input[type='date'].input {
 }
 
 .unit-toggle button.active {
-  background: var(--accent);
-  color: #000;
+  background: var(--accent-dim);
+  color: var(--text-primary);
 }
 
 .icon-btn {
@@ -382,15 +403,14 @@ input[type='date'].input {
   justify-content: center;
   background: transparent;
   border: none;
-  color: var(--text-secondary);
-  border-radius: 8px;
+  color: var(--text-muted);
+  border-radius: var(--radius-control);
   flex-shrink: 0;
-  transition: background 120ms ease, transform 160ms var(--spring-soft);
+  transition: background 150ms ease, color 150ms ease;
 }
 
 .icon-btn:active {
   background: var(--bg-elevated);
-  transform: scale(0.9);
 }
 
 .icon-btn:disabled {
@@ -399,19 +419,17 @@ input[type='date'].input {
 
 .icon-btn.armed {
   background: var(--accent);
-  color: #000;
+  color: var(--accent-ink);
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 10px;
+  padding: 4px 10px;
+  background: var(--bg-elevated);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -420,6 +438,7 @@ input[type='date'].input {
 
 .stats-card {
   gap: 0;
+  padding: 22px 18px 18px;
 }
 
 .ring-block {
@@ -443,16 +462,16 @@ input[type='date'].input {
   fill: none;
   transform: rotate(-90deg);
   transform-origin: center;
-  stroke-linecap: butt;
+  stroke-linecap: round;
 }
 
 .ring-track {
   stroke: var(--ring-track);
-  stroke-width: 12;
+  stroke-width: 14;
 }
 
 .ring-progress {
-  stroke-width: 12;
+  stroke-width: 14;
   transition: stroke-dashoffset 550ms var(--spring), stroke 400ms ease-out;
 }
 
@@ -469,7 +488,7 @@ input[type='date'].input {
 
 .ring-day {
   stroke: var(--accent-dim);
-  stroke-width: 2;
+  stroke-width: 3;
   transition: stroke-dashoffset 400ms ease-out;
 }
 
@@ -483,15 +502,20 @@ input[type='date'].input {
   gap: 6px;
 }
 
-.ring-remaining {
-  margin-top: 12px;
-  font-size: 14px;
+.ring-of {
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
-.ring-remaining.over {
-  color: var(--text-primary);
+.ring-remaining {
+  margin-top: 14px;
+  font-size: 16px;
   font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ring-remaining.over {
+  color: var(--macro-protein);
 }
 
 .ring-net {
@@ -502,33 +526,38 @@ input[type='date'].input {
   margin-top: 8px;
 }
 
+.activity-section .meal-body {
+  padding: 0 18px 16px;
+}
+
+.activity-section .entry-row > .entry-info {
+  padding: 10px 0;
+}
+
 /* ============ Macro bars ============ */
 
 .macro-bars {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  margin-top: 24px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.macro-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
 
 .macro-track {
   height: 6px;
+  margin: 8px 0 6px;
   background: var(--ring-track);
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
 .macro-fill {
   height: 100%;
   background: var(--ring-fill);
-  border-radius: 3px;
+  border-radius: var(--radius-pill);
   transition: width 450ms var(--spring);
 }
 
@@ -548,6 +577,29 @@ input[type='date'].input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.macro-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.macro-value {
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.macro-of {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 1px;
 }
 
 .macro-dot {
@@ -570,9 +622,12 @@ input[type='date'].input {
 }
 
 .macro-sub {
-  margin-top: 4px;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+.macro-sub.over {
+  color: var(--text-primary);
 }
 
 /* ============ Meal sections ============ */
@@ -580,7 +635,15 @@ input[type='date'].input {
 .meals {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+}
+
+.meals-card {
+  padding: 4px 0;
+  gap: 0;
+}
+
+.meal-group + .meal-group {
+  border-top: 1px solid var(--border-subtle);
 }
 
 .meal-section {
@@ -594,21 +657,30 @@ input[type='date'].input {
   gap: 8px;
   width: 100%;
   min-height: 52px;
-  padding: 0 16px;
+  padding: 0 18px;
   background: none;
   border: none;
   color: var(--text-primary);
   text-align: left;
 }
 
+.meal-header:disabled {
+  cursor: default;
+}
+
+.meal-group.empty .meal-title {
+  color: var(--text-muted);
+}
+
 .meal-title {
   flex: 1;
   font-size: 16px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .meal-kcal {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -631,7 +703,6 @@ input[type='date'].input {
 
 .meal-collapse.open {
   grid-template-rows: 1fr;
-  border-color: var(--border-subtle);
 }
 
 .meal-collapse > .meal-body {
@@ -640,60 +711,66 @@ input[type='date'].input {
 }
 
 .meal-body {
-  padding: 4px 16px 8px;
+  padding: 0 6px 8px 18px;
 }
 
 .meal-empty {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
-  padding: 10px 0;
+  padding: 4px 0 12px;
 }
 
 .entry-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-subtle);
-  max-height: 120px; /* real rows are ~56px; gives entryOut a height to collapse from */
-  animation: entryIn 280ms var(--spring-soft) backwards;
-}
-
-@keyframes entryIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-.entry-row.leaving {
-  overflow: hidden;
-  pointer-events: none;
-  animation: entryOut 220ms ease forwards;
-}
-
-@keyframes entryOut {
-  to {
-    opacity: 0;
-    transform: translateX(18px);
-    max-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    border-bottom-width: 0;
-  }
+  gap: 2px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .entry-row:last-child {
   border-bottom: none;
 }
 
+.entry-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  background: none;
+  border: none;
+  color: inherit;
+  text-align: left;
+  border-radius: 10px;
+}
+
+.entry-main:active {
+  opacity: 0.6;
+}
+
+.entry-kcal {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entry-kcal-unit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .entry-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .entry-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -701,36 +778,16 @@ input[type='date'].input {
 }
 
 .entry-meta {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: 13px;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* ============ FAB & bottom nav ============ */
+/* ============ Bottom nav ============ */
 
-.fab {
-  position: fixed;
-  bottom: calc(72px + env(safe-area-inset-bottom));
-  right: max(16px, calc(50% - 240px + 16px));
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #000;
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 30;
-  transition: transform 200ms var(--spring);
-}
 
-.fab:active {
-  opacity: 0.8;
-  transform: scale(0.9);
-}
 
 .bottom-nav {
   position: fixed;
@@ -739,10 +796,13 @@ input[type='date'].input {
   transform: translateX(-50%);
   width: 100%;
   max-width: 480px;
-  height: calc(56px + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--bg-secondary);
-  border-top: 1px solid var(--border);
+  height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  padding: 0 8px env(safe-area-inset-bottom);
+  /* Translucent so content scrolls visibly beneath it. */
+  background: rgba(16, 16, 19, 0.78);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   z-index: 40;
 }
@@ -753,44 +813,45 @@ input[type='date'].input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  transition: color 150ms ease, transform 180ms var(--spring-soft);
-}
-
-.nav-item:active {
-  transform: scale(0.88);
+  transition: color 150ms ease;
 }
 
 .nav-item.active {
   color: var(--text-primary);
 }
 
-/* Sliding active-tab indicator: a pill on the nav's top edge that springs
-   between tabs. Width assumes the 5 equal-flex nav items. */
-.nav-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: calc(100% / 5);
-  height: 3px;
+/* Centre add button, in the nav row rather than floating over the page. */
+.nav-add {
+  flex: 1;
   display: flex;
+  align-items: center;
   justify-content: center;
-  pointer-events: none;
-  transition: transform 380ms var(--spring);
+  background: none;
+  border: none;
+  padding: 0;
 }
 
-.nav-indicator::before {
-  content: '';
-  width: 32px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
+.nav-add-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   background: var(--accent);
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(255, 255, 255, 0.04);
+  transition: transform 150ms var(--spring);
+}
+
+.nav-add:active .nav-add-circle {
+  transform: scale(0.92);
 }
 
 /* ============ Bottom sheet ============ */
@@ -798,43 +859,28 @@ input[type='date'].input {
 .sheet-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   z-index: 50;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: overlayIn 220ms ease-out;
-}
-
-.sheet-overlay.closing {
-  animation: overlayOut 230ms ease forwards;
-  pointer-events: none;
-}
-
-.sheet-overlay.closing .sheet {
-  /* `to`-only + forwards: slides out from wherever the sheet currently is —
-     resting position on a tap-dismiss, or mid-drag after a flick-dismiss. */
-  animation: sheetDown 230ms var(--spring-soft) forwards;
-}
-
-@keyframes sheetDown {
-  to {
-    transform: translateY(103%);
-  }
 }
 
 .sheet {
   width: 100%;
   max-width: 480px;
   min-height: 55dvh;
-  max-height: 90dvh;
+  max-height: 92dvh;
   background: var(--bg-secondary);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-bottom: none;
-  border-radius: 16px 16px 0 0;
+  border-radius: 24px 24px 0 0;
   display: flex;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -20px 40px rgba(0, 0, 0, 0.4);
   animation: sheetUp 250ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -850,45 +896,43 @@ input[type='date'].input {
   }
 }
 
-/* Drag surface for swipe-to-dismiss: taller than the visible handle so it's
-   an easy grab target; touch-action none lets pointermove track the finger. */
-.sheet-grab {
-  padding: 10px 0 6px;
-  flex-shrink: 0;
-  touch-action: none;
-  cursor: grab;
-}
-
 .sheet-handle {
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--border);
-  margin: 0 auto;
+  width: 40px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-dim);
+  margin: 10px auto 4px;
+  flex-shrink: 0;
 }
 
 .sheet-tabs {
   display: flex;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: 3px;
+  margin: 8px 16px 0;
+  padding: 3px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
   flex-shrink: 0;
 }
 
 .sheet-tab {
   flex: 1;
-  min-height: 44px;
-  border-radius: 8px;
+  min-height: 40px;
+  border-radius: 9px;
   background: transparent;
-  border: 1px solid var(--border);
+  border: none;
   color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 150ms ease, color 150ms ease;
 }
 
 .sheet-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #000;
+  background: var(--accent-dim);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .sheet-content {
@@ -899,12 +943,6 @@ input[type='date'].input {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.sheet-footer {
-  flex-shrink: 0;
-  padding: 8px 16px 12px;
-  border-top: 1px solid var(--border-subtle);
 }
 
 /* ============ Scan tab ============ */
@@ -925,7 +963,7 @@ input[type='date'].input {
 
 .scanner-view {
   position: relative;
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--bg-card);
   aspect-ratio: 4 / 3;
@@ -950,8 +988,8 @@ input[type='date'].input {
   right: 12%;
   top: 26%;
   bottom: 26%;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
 }
 
 .scan-line {
@@ -989,27 +1027,22 @@ input[type='date'].input {
 
 .photo-capture {
   width: 100%;
-  min-height: 160px;
+  min-height: 168px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: var(--bg-card);
-  border: 1px dashed var(--border);
-  border-radius: 12px;
+  background: var(--bg-input);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-}
-
-.photo-capture {
-  transition: background 120ms ease, transform 180ms var(--spring-soft);
 }
 
 .photo-capture:active {
   background: var(--bg-elevated);
-  transform: scale(0.985);
 }
 
 .analysing {
@@ -1088,7 +1121,7 @@ input[type='date'].input {
   gap: 2px;
   text-align: left;
   width: 100%;
-  min-height: 44px;
+  min-height: 52px;
   padding: 12px 4px;
   background: none;
   border: none;
@@ -1096,23 +1129,40 @@ input[type='date'].input {
   color: var(--text-primary);
 }
 
-.result-item {
-  transition: background 120ms ease, transform 160ms var(--spring-soft);
-}
-
 .result-item:active {
   background: var(--bg-elevated);
-  transform: scale(0.98);
 }
 
 .result-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 
 .result-meta {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* My Foods: result row + trailing remove button */
+.my-food-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.my-food-row .result-item {
+  flex: 1;
+  min-width: 0;
+  border-bottom: none;
+}
+
+.my-food-row .result-name,
+.my-food-row .result-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ============ Modal ============ */
@@ -1120,74 +1170,33 @@ input[type='date'].input {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   z-index: 60;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 16px;
-  animation: overlayIn 200ms ease-out;
-}
-
-@keyframes overlayIn {
-  from {
-    opacity: 0;
-  }
-}
-
-/* Exit: `to`-only keyframes + forwards start from the CURRENT state (works
-   even mid-gesture) and hold until the JS unmount fires after the timeout. */
-@keyframes overlayOut {
-  to {
-    opacity: 0;
-  }
-}
-
-.modal-overlay.closing {
-  animation: overlayOut 220ms ease forwards;
-  pointer-events: none;
-}
-
-.modal-overlay.closing .modal {
-  animation: modalOut 220ms ease forwards;
-}
-
-@keyframes modalOut {
-  to {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
 }
 
 .modal {
   width: 100%;
-  max-width: 420px;
-  max-height: 90dvh;
+  max-width: 480px;
+  max-height: 92dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  padding: 22px 18px 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  animation: modalIn 200ms ease-out;
+  gap: 16px;
+  box-shadow: 0 -20px 40px rgba(0, 0, 0, 0.4);
+  animation: sheetUp 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-@keyframes modalIn {
-  0% {
-    opacity: 0;
-    transform: translateY(16px) scale(0.97);
-  }
-  65% {
-    opacity: 1;
-    transform: translateY(-3px) scale(1.004);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
 
 .modal-head {
   display: flex;
@@ -1196,15 +1205,60 @@ input[type='date'].input {
   gap: 8px;
 }
 
+.modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.notice {
+  padding: 10px 14px;
+  background: var(--bg-input);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+}
+
+.check-row input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
 .modal-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .modal-actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 10px;
+  margin: 0 -18px;
+  padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(20, 20, 23, 0), var(--bg-secondary) 28%);
 }
 
 .modal-actions .btn {
@@ -1244,6 +1298,7 @@ input[type='date'].input {
 .impact-svg-wrap circle {
   fill: none;
   stroke-width: 5;
+  stroke-linecap: round;
   transform: rotate(-90deg);
   transform-origin: center;
 }
@@ -1278,7 +1333,7 @@ input[type='date'].input {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -1300,7 +1355,7 @@ input[type='date'].input {
 }
 
 .cal-month {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -1312,10 +1367,8 @@ input[type='date'].input {
 
 .cal-dow {
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-muted);
   padding: 4px 0;
 }
@@ -1330,25 +1383,26 @@ input[type='date'].input {
   gap: 2px;
   background: none;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--text-secondary);
-  font-size: 13px;
+  border-radius: 50%;
+  color: var(--text-primary);
+  font-size: 14px;
   position: relative;
+  transition: background 150ms ease;
 }
 
 .cal-day.today {
-  border-color: var(--border);
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .cal-day.selected {
   background: var(--accent);
-  color: #000;
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
 .cal-day:disabled {
   color: var(--text-muted);
-  opacity: 0.35;
+  opacity: 0.4;
   cursor: default;
 }
 
@@ -1364,7 +1418,7 @@ input[type='date'].input {
 .summary-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 18px 16px;
 }
 
 .targets-row {
@@ -1380,8 +1434,9 @@ input[type='date'].input {
 }
 
 .summary-value {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .stats-list {
@@ -1394,8 +1449,8 @@ input[type='date'].input {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 /* ============ Weight chart ============ */
@@ -1408,21 +1463,19 @@ input[type='date'].input {
 .chart-line {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 1.5;
-  /* Draw-on: the component sets pathLength=1 and flips dashoffset 1 → 0 on mount. */
-  transition: stroke-dashoffset 700ms var(--spring-soft);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.weight-chart {
+  color: var(--accent);
 }
 
 .chart-dot {
-  fill: var(--accent);
-  opacity: 0;
-  animation: chartDotIn 300ms ease forwards; /* per-dot delay set inline, staggered */
-}
-
-@keyframes chartDotIn {
-  to {
-    opacity: 1;
-  }
+  fill: var(--bg-card);
+  stroke: var(--accent);
+  stroke-width: 1.5;
 }
 
 .chart-range {
@@ -1437,8 +1490,12 @@ input[type='date'].input {
 }
 
 .cal-bar {
-  fill: var(--ring-fill);
+  fill: var(--accent-dim);
   transition: height 450ms var(--spring), y 450ms var(--spring);
+}
+
+.cal-bar:last-of-type {
+  fill: var(--ring-fill);
 }
 
 .cal-bar.over {
@@ -1446,95 +1503,9 @@ input[type='date'].input {
 }
 
 .cal-target-line {
-  stroke: var(--text-muted);
+  stroke: rgba(255, 255, 255, 0.3);
   stroke-width: 1;
-  stroke-dasharray: 3 3;
-}
-
-.cal-bar.active {
-  stroke: var(--text-primary);
-  stroke-width: 1;
-}
-
-/* ============ Chart interactivity ============ */
-
-.chart-hit {
-  fill: transparent;
-  cursor: pointer;
-}
-
-.chart-tip {
-  animation: tipIn 180ms ease-out;
-}
-
-@keyframes tipIn {
-  from {
-    opacity: 0;
-  }
-}
-
-.chart-tip-bg {
-  fill: var(--bg-elevated);
-  stroke: var(--border);
-  stroke-width: 1;
-}
-
-.chart-tip-val {
-  fill: var(--text-primary);
-  font-size: 10px;
-  font-weight: 600;
-  text-anchor: middle;
-}
-
-.chart-tip-date {
-  fill: var(--text-muted);
-  font-size: 8px;
-  text-anchor: middle;
-}
-
-/* ============ Period selector ============ */
-
-.period-selector {
-  position: relative;
-  display: flex;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 3px;
-  margin: 8px 0 10px;
-}
-
-.period-thumb {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 4);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  transition: transform 320ms var(--spring);
-  pointer-events: none;
-}
-
-.period-option {
-  flex: 1;
-  position: relative;
-  min-height: 30px;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  transition: color 150ms ease, transform 160ms var(--spring-soft);
-}
-
-.period-option:active {
-  transform: scale(0.94);
-}
-
-.period-option.active {
-  color: var(--text-primary);
+  stroke-dasharray: 3 4;
 }
 
 /* ============ Onboarding ============ */
@@ -1580,60 +1551,31 @@ input[type='date'].input {
   margin-top: 8px;
 }
 
-/* ============ Skeleton loaders ============ */
-
-.skeleton {
-  position: relative;
-  overflow: hidden;
-  background: var(--bg-elevated);
-  border-radius: 6px;
-  min-height: 12px;
-}
-
-.skeleton::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
-  transform: translateX(-100%);
-  animation: shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes shimmer {
-  to {
-    transform: translateX(100%);
-  }
-}
-
-.skeleton-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-}
-
 /* ============ Empty state & toast ============ */
 
 .empty-state {
   text-align: center;
-  padding: 32px 16px;
-  color: var(--text-muted);
-  font-size: 14px;
+  padding: 36px 16px;
+  color: var(--text-secondary);
+  font-size: 15px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
+  background: var(--bg-card);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-card);
 }
 
 .toast-container {
   position: fixed;
-  bottom: calc(72px + env(safe-area-inset-bottom));
+  top: calc(12px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
   width: calc(100% - 48px);
   max-width: 400px;
@@ -1641,20 +1583,24 @@ input[type='date'].input {
 }
 
 .toast {
-  background: var(--bg-elevated);
+  background: rgba(44, 44, 50, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   color: var(--text-primary);
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 13px;
+  padding: 12px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 500;
   text-align: center;
-  animation: toastIn 200ms ease-out;
+  box-shadow: var(--shadow-raised);
+  animation: toastIn 220ms var(--spring);
 }
 
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
@@ -1662,191 +1608,17 @@ input[type='date'].input {
   }
 }
 
-.toast.leaving {
-  animation: toastOut 260ms ease forwards;
-}
-
-@keyframes toastOut {
-  to {
-    opacity: 0;
-    transform: translateY(6px) scale(0.97);
-  }
-}
-
-/* ============ Coach ============ */
-
-.coach-page {
-  padding-bottom: calc(160px + env(safe-area-inset-bottom));
-}
-
-.coach-header {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.coach-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.btn-text {
-  min-height: 44px;
-  padding: 0 8px;
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.btn-text:active {
-  color: var(--text-primary);
-}
-
-.coach-messages {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.bubble-row {
-  display: flex;
-}
-
-.bubble-row.user {
-  justify-content: flex-end;
-}
-
-.bubble-row.assistant {
-  justify-content: flex-start;
-}
-
-.bubble {
-  max-width: 82%;
-  padding: 10px 14px;
-  border-radius: 14px;
-  font-size: 14px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-  animation: bubbleIn 280ms var(--spring) both;
-}
-
-@keyframes bubbleIn {
-  0% {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.bubble.user {
-  background: var(--accent);
-  color: #000;
-  border-bottom-right-radius: 4px;
-}
-
-.bubble.assistant {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-bottom-left-radius: 4px;
-}
-
-.coach-input-area {
-  position: fixed;
-  bottom: calc(56px + env(safe-area-inset-bottom));
-  left: 50%;
-  /* --keyboard-inset (set by useKeyboardInset from visualViewport) lifts the
-     composer above the on-screen keyboard — fixed elements don't move on
-     their own when the keyboard opens. */
-  transform: translate(-50%, calc(-1 * var(--keyboard-inset, 0px)));
-  transition: transform 180ms ease-out;
-  width: 100%;
-  max-width: 480px;
-  padding: 8px 16px;
-  background: var(--bg-primary);
-  border-top: 1px solid var(--border-subtle);
-  z-index: 35;
-}
-
-.coach-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.chip {
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  font-size: 13px;
-  transition: background 120ms ease, transform 160ms var(--spring-soft);
-}
-
-.chip:active {
-  background: var(--bg-elevated);
-  transform: scale(0.95);
-}
-
-.chip:disabled {
-  opacity: 0.4;
-}
-
-.coach-input-bar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.coach-input-bar .input {
-  flex: 1;
-}
-
-.coach-send {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #000;
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.coach-send:active {
-  opacity: 0.8;
-}
-
-.coach-send:disabled {
-  background: var(--bg-elevated);
-  color: var(--text-muted);
-}
-
 /* ============ Focus visibility ============ */
 
 :focus-visible {
-  outline: 1px solid var(--text-primary);
+  outline: 2px solid rgba(255, 255, 255, 0.6);
   outline-offset: 2px;
 }
 
 /* ============ Micronutrients: swipe card ============ */
 
 :root {
-  --nutrient-met: #51cf66;
+  --nutrient-met: #5fd68a;
 }
 
 .swipe-card {
@@ -1886,12 +1658,14 @@ input[type='date'].input {
   background: var(--accent-dim);
   border: none;
   padding: 0;
-  transition: background 200ms ease, transform 200ms ease;
+  transition: background 200ms ease, width 250ms var(--spring);
 }
 
 .swipe-dot.active {
   background: var(--accent);
-  transform: scale(1.25);
+  width: 18px;
+  border-radius: var(--radius-pill);
+  transform: none;
 }
 
 /* ============ Nutrient pie chart ============ */
@@ -1911,9 +1685,9 @@ input[type='date'].input {
 .pie-toggle {
   display: flex;
   gap: 3px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
   padding: 3px;
   width: 100%;
 }
@@ -1922,11 +1696,11 @@ input[type='date'].input {
   flex: 1;
   min-height: 38px;
   padding: 0 2px;
-  border-radius: 6px;
+  border-radius: 9px;
   background: transparent;
   border: none;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.15;
   display: flex;
@@ -1936,8 +1710,8 @@ input[type='date'].input {
 }
 
 .pie-toggle button.active {
-  background: var(--accent);
-  color: #000;
+  background: var(--accent-dim);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -1958,11 +1732,11 @@ input[type='date'].input {
 
 .pie-track {
   stroke: var(--ring-track);
-  stroke-width: 22;
+  stroke-width: 20;
 }
 
 .pie-seg {
-  stroke-width: 22;
+  stroke-width: 20;
   transform: rotate(-90deg);
   transform-origin: center;
   transition: stroke-dashoffset 350ms ease-out, stroke-dasharray 350ms ease-out;
@@ -2049,8 +1823,8 @@ input[type='date'].input {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 52px;
-  padding: 0 16px;
+  min-height: 56px;
+  padding: 0 18px;
   background: none;
   border: none;
   color: var(--text-primary);
@@ -2059,10 +1833,10 @@ input[type='date'].input {
 
 .nb-body {
   border-top: 1px solid var(--border-subtle);
-  padding: 12px 16px 12px;
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .nb-add-supp {
@@ -2113,7 +1887,7 @@ input[type='date'].input {
 }
 
 .nb-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 
@@ -2143,9 +1917,9 @@ input[type='date'].input {
 
 .nb-bar {
   display: block;
-  height: 4px;
+  height: 5px;
   background: var(--ring-track);
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
@@ -2153,7 +1927,7 @@ input[type='date'].input {
   display: block;
   height: 100%;
   background: var(--text-secondary);
-  border-radius: 2px;
+  border-radius: var(--radius-pill);
   transition: width 350ms var(--spring);
 }
 
@@ -2204,7 +1978,7 @@ input[type='date'].input {
 
 .micro-section {
   border-top: 1px solid var(--border-subtle);
-  padding-top: 8px;
+  padding-top: 4px;
 }
 
 .micro-toggle {
@@ -2234,10 +2008,8 @@ input[type='date'].input {
 }
 
 .micro-subhead {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--text-muted);
 }
 
@@ -2257,6 +2029,260 @@ input[type='date'].input {
 .micro-field .input {
   width: 100px;
   flex-shrink: 0;
+}
+
+/* ============ Motion layer: exits, physics, interaction feedback ============ */
+/* Every animation here is cancelled by the reduced-motion block below; the
+   JS-driven pieces (drag, mount fills, exit timers) check the same media
+   query themselves. Exit keyframes are `to`-only + `forwards`: they start
+   from the element's CURRENT state (resting, or mid-drag) and hold until the
+   timed unmount in usePresence fires. */
+
+@keyframes overlayIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes overlayOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheetDown {
+  to {
+    transform: translateY(103%);
+  }
+}
+
+.modal-overlay,
+.sheet-overlay {
+  animation: overlayIn 220ms ease-out;
+}
+
+.modal-overlay.closing,
+.sheet-overlay.closing {
+  animation: overlayOut 230ms ease forwards;
+  pointer-events: none;
+}
+
+.modal-overlay.closing .modal,
+.sheet-overlay.closing .sheet {
+  animation: sheetDown 230ms var(--spring-soft) forwards;
+}
+
+/* Drag surface for swipe-to-dismiss: taller than the visible handle so it's
+   an easy grab target; touch-action none lets pointermove track the finger. */
+.sheet-grab {
+  padding: 10px 0 6px;
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-grab .sheet-handle {
+  margin: 0 auto;
+}
+
+.toast.leaving {
+  animation: toastOut 260ms ease forwards;
+}
+
+@keyframes toastOut {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+/* Food rows: settle in on mount, collapse out after a confirmed delete. */
+.entry-row {
+  max-height: 120px; /* real rows are ~60px; gives entryOut a height to collapse from */
+  animation: entryIn 280ms var(--spring-soft) backwards;
+}
+
+@keyframes entryIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.entry-row.leaving {
+  overflow: hidden;
+  pointer-events: none;
+  animation: entryOut 220ms ease forwards;
+}
+
+@keyframes entryOut {
+  to {
+    opacity: 0;
+    transform: translateX(18px);
+    max-height: 0;
+    border-top-width: 0;
+  }
+}
+
+/* Press feedback where main's design has none yet. */
+.icon-btn {
+  transition: background 150ms ease, color 150ms ease, transform 160ms var(--spring-soft);
+}
+
+.icon-btn:active {
+  transform: scale(0.9);
+}
+
+.nav-item {
+  transition: color 150ms ease, transform 180ms var(--spring-soft);
+}
+
+.nav-item:active {
+  transform: scale(0.9);
+}
+
+/* Sliding active-tab indicator; BottomNav sets translateX to the active
+   button's measured centre. */
+.nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 3px;
+  pointer-events: none;
+  transition: transform 380ms var(--spring);
+}
+
+.nav-indicator::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
+}
+
+/* Charts: draw-on, staggered dots, tap targets and value tips. */
+.chart-line {
+  transition: stroke-dashoffset 700ms var(--spring-soft);
+}
+
+.chart-area {
+  animation: overlayIn 600ms ease-out 200ms backwards;
+}
+
+.chart-dot {
+  animation: overlayIn 300ms ease backwards; /* per-dot delay set inline */
+}
+
+.cal-bar.active {
+  stroke: var(--text-primary);
+  stroke-width: 1;
+}
+
+.chart-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.chart-tip {
+  animation: overlayIn 180ms ease-out;
+}
+
+.chart-tip-bg {
+  fill: var(--bg-elevated);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.chart-tip-val {
+  fill: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.chart-tip-date {
+  fill: var(--text-muted);
+  font-size: 8px;
+  text-anchor: middle;
+}
+
+/* Period selector (1W / 1M / 3M / All) with a sliding thumb. */
+.period-selector {
+  position: relative;
+  display: flex;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  padding: 3px;
+  margin: 8px 0 10px;
+}
+
+.period-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 4);
+  background: var(--bg-elevated);
+  border-radius: calc(var(--radius-control) - 3px);
+  transition: transform 320ms var(--spring);
+  pointer-events: none;
+}
+
+.period-option {
+  flex: 1;
+  position: relative;
+  min-height: 30px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  transition: color 150ms ease, transform 160ms var(--spring-soft);
+}
+
+.period-option:active {
+  transform: scale(0.94);
+}
+
+.period-option.active {
+  color: var(--text-primary);
+}
+
+/* Skeleton loaders. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border-radius: 6px;
+  min-height: 12px;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 18px;
 }
 
 /* ============ Reduced motion ============ */

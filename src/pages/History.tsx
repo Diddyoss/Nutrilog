@@ -4,21 +4,33 @@ import { DayView } from '../components/DayView';
 import { CaloriesChart } from '../components/CaloriesChart';
 import { PeriodSelector } from '../components/PeriodSelector';
 import { WeightChart } from '../components/WeightChart';
+import { useWeightLog } from '../hooks/useWeightLog';
 import { supabase } from '../lib/supabase';
-import { addDays, formatShortDate, toDateStr, todayStr, weekdayShort } from '../lib/date';
+import { formatShortDate, toDateStr, todayStr, weekdayShort } from '../lib/date';
+import {
+  burnedByDay,
+  currentWeekDates,
+  intakeByDay,
+  lastNDates,
+  netCalorieSeries,
+  weekSummary,
+} from '../lib/stats';
+import type { BurnRow, FoodRow, WeekStats } from '../lib/stats';
 import { aggregateWeekly, isWeeklyPeriod, PERIOD_DAYS, type ChartPeriod } from '../lib/trends';
-import type { Profile, WeightEntry } from '../types';
+import type { Profile } from '../types';
 
 const DOW = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+// The stats fetch must reach back at least to this week's Monday (≤ 6 days).
+const MIN_STATS_DAYS = 7;
 
-interface WeekStats {
-  avgCalories: number;
-  avgProtein: number;
-  bestDay: string | null;
-  daysLogged: number;
+interface HistoryProps {
+  profile: Profile;
+  /** The nav + asked to log food — for the selected day while on History. */
+  addRequested: boolean;
+  onAddHandled: () => void;
 }
 
-export function History({ profile }: { profile: Profile }) {
+export function History({ profile, addRequested, onAddHandled }: HistoryProps) {
   const today = todayStr();
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -28,9 +40,21 @@ export function History({ profile }: { profile: Profile }) {
   const [loggedDates, setLoggedDates] = useState<Set<string>>(new Set());
   const [weekStats, setWeekStats] = useState<WeekStats | null>(null);
   const [dailyCalories, setDailyCalories] = useState<{ date: string; calories: number }[]>([]);
-  const [weights, setWeights] = useState<WeightEntry[]>([]);
   const [calPeriod, setCalPeriod] = useState<ChartPeriod>('1M');
   const [weightPeriod, setWeightPeriod] = useState<ChartPeriod>('1M');
+  const { weights: dailyWeights } = useWeightLog(PERIOD_DAYS[weightPeriod]);
+  // Long periods chart weekly means (sparse: weeks without a weigh-in are skipped).
+  const weights = useMemo(
+    () =>
+      isWeeklyPeriod(weightPeriod)
+        ? aggregateWeekly(dailyWeights.map((w) => ({ date: w.log_date, value: w.weight_kg }))).map((w) => ({
+            id: `wk-${w.date}`,
+            log_date: w.date,
+            weight_kg: Math.round(w.value * 10) / 10,
+          }))
+        : dailyWeights,
+    [dailyWeights, weightPeriod]
+  );
   const [refreshKey, setRefreshKey] = useState(0);
 
   const calTarget = profile.calorie_override ?? profile.calorie_target;
@@ -46,145 +70,47 @@ export function History({ profile }: { profile: Profile }) {
     setLoggedDates(new Set((data ?? []).map((d: { log_date: string }) => d.log_date)));
   }, [month]);
 
-  const loadWeek = useCallback(async () => {
-    const now = new Date();
-    const monday = addDays(now, -((now.getDay() + 6) % 7));
-    const sunday = addDays(monday, 6);
-    const target = profile.calorie_override ?? profile.calorie_target;
-
-    const { data } = await supabase
-      .from('food_log')
-      .select('log_date, calories, protein_g')
-      .gte('log_date', toDateStr(monday))
-      .lte('log_date', toDateStr(sunday));
-
-    // Activity burn per day (net calories, matching the ring). Fails soft if
-    // the table doesn't exist yet.
-    const { data: actData } = await supabase
-      .from('activity_log')
-      .select('log_date, calories_burned')
-      .gte('log_date', toDateStr(monday))
-      .lte('log_date', toDateStr(sunday));
-    const burned = new Map<string, number>();
-    for (const row of (actData ?? []) as { log_date: string; calories_burned: number }[]) {
-      burned.set(row.log_date, (burned.get(row.log_date) ?? 0) + (row.calories_burned ?? 0));
+  // One fetch feeds both the trend chart (selected period) and this week's
+  // stats, so the window never shrinks below this week's Monday. Activity is
+  // subtracted to match the net calories shown on the ring; it fails soft if
+  // the activity table doesn't exist yet. "All" fetches unbounded and charts
+  // from the earliest logged day; 3M/All collapse to weekly means.
+  const loadStats = useCallback(async () => {
+    const periodDays = PERIOD_DAYS[calPeriod];
+    const fetchDays = periodDays === null ? null : Math.max(periodDays, MIN_STATS_DAYS);
+    const from = fetchDays === null ? null : lastNDates(fetchDays)[0];
+    let foodQ = supabase.from('food_log').select('log_date, calories, protein_g');
+    let actQ = supabase.from('activity_log').select('log_date, calories_burned');
+    if (from) {
+      foodQ = foodQ.gte('log_date', from);
+      actQ = actQ.gte('log_date', from);
     }
+    const [{ data: food }, { data: activity }] = await Promise.all([foodQ, actQ]);
+    const intake = intakeByDay((food ?? []) as FoodRow[]);
+    const burned = burnedByDay((activity ?? []) as BurnRow[]);
+    setWeekStats(weekSummary(intake, burned, currentWeekDates(), calTarget));
 
-    const byDay = new Map<string, { kcal: number; protein: number }>();
-    for (const row of (data ?? []) as { log_date: string; calories: number; protein_g: number | null }[]) {
-      const day = byDay.get(row.log_date) ?? { kcal: 0, protein: 0 };
-      day.kcal += row.calories ?? 0;
-      day.protein += row.protein_g ?? 0;
-      byDay.set(row.log_date, day);
-    }
-
-    const daysLogged = byDay.size;
-    if (daysLogged === 0) {
-      setWeekStats({ avgCalories: 0, avgProtein: 0, bestDay: null, daysLogged: 0 });
-      return;
-    }
-
-    let totalKcal = 0;
-    let totalProtein = 0;
-    let bestDay: string | null = null;
-    let bestPct = -1;
-    for (const [date, day] of byDay) {
-      const net = Math.max(0, day.kcal - (burned.get(date) ?? 0));
-      totalKcal += net;
-      totalProtein += day.protein;
-      const pct = target > 0 ? net / target : 0;
-      if (pct <= 1 && pct > bestPct) {
-        bestPct = pct;
-        bestDay = date;
-      }
-    }
-
-    setWeekStats({
-      avgCalories: Math.round(totalKcal / daysLogged),
-      avgProtein: Math.round(totalProtein / daysLogged),
-      bestDay: bestDay ? weekdayShort(bestDay) : null,
-      daysLogged,
-    });
-  }, [profile]);
-
-  const loadTrends = useCallback(async () => {
-    // Daily net calorie totals (food minus activity) over the selected period,
-    // zero-filled for continuity — matches the calorie ring. Long periods
-    // (3M/All) collapse to weekly means via aggregateWeekly.
-    const calDays = PERIOD_DAYS[calPeriod];
-    let calQuery = supabase.from('food_log').select('log_date, calories');
-    if (calDays !== null) calQuery = calQuery.gte('log_date', toDateStr(addDays(new Date(), -(calDays - 1))));
-    const { data: calData } = await calQuery;
-    const sums = new Map<string, number>();
-    for (const row of (calData ?? []) as { log_date: string; calories: number }[]) {
-      sums.set(row.log_date, (sums.get(row.log_date) ?? 0) + (row.calories ?? 0));
-    }
-
-    let actQuery = supabase.from('activity_log').select('log_date, calories_burned');
-    if (calDays !== null) actQuery = actQuery.gte('log_date', toDateStr(addDays(new Date(), -(calDays - 1))));
-    const { data: actData } = await actQuery;
-    const burned = new Map<string, number>();
-    for (const row of (actData ?? []) as { log_date: string; calories_burned: number }[]) {
-      burned.set(row.log_date, (burned.get(row.log_date) ?? 0) + (row.calories_burned ?? 0));
-    }
-
-    // Zero-fill the window: fixed periods span exactly N days; "All" spans
-    // from the earliest logged date to today.
-    const earliest = [...sums.keys()].sort()[0];
+    const earliest = [...intake.keys()].sort()[0];
     const spanDays =
-      calDays ??
-      (earliest
-        ? Math.round((Date.parse(todayStr()) - Date.parse(earliest)) / 86_400_000) + 1
-        : 0);
-    const days: { date: string; calories: number }[] = [];
-    for (let i = spanDays - 1; i >= 0; i--) {
-      const ds = toDateStr(addDays(new Date(), -i));
-      days.push({ date: ds, calories: Math.max(0, (sums.get(ds) ?? 0) - (burned.get(ds) ?? 0)) });
-    }
+      periodDays ?? (earliest ? Math.round((Date.parse(todayStr()) - Date.parse(earliest)) / 86_400_000) + 1 : 0);
+    const series = netCalorieSeries(intake, burned, spanDays > 0 ? lastNDates(spanDays) : []);
     setDailyCalories(
       isWeeklyPeriod(calPeriod)
-        ? aggregateWeekly(days.map((d) => ({ date: d.date, value: d.calories }))).map((w) => ({
+        ? aggregateWeekly(series.map((d) => ({ date: d.date, value: d.calories }))).map((w) => ({
             date: w.date,
             calories: Math.round(w.value),
           }))
-        : days
+        : series
     );
-
-    // Weight over the selected period, latest entry per day; weekly means on
-    // long periods (sparse days only — no zero-fill for weight).
-    const wDays = PERIOD_DAYS[weightPeriod];
-    let wQuery = supabase
-      .from('weight_log')
-      .select('id, log_date, weight_kg')
-      .order('log_date', { ascending: true })
-      .order('logged_at', { ascending: true });
-    if (wDays !== null) wQuery = wQuery.gte('log_date', toDateStr(addDays(new Date(), -wDays)));
-    const { data: wData } = await wQuery;
-    const byDay = new Map<string, WeightEntry>();
-    for (const row of (wData ?? []) as WeightEntry[]) byDay.set(row.log_date, row);
-    const daily = [...byDay.values()];
-    setWeights(
-      isWeeklyPeriod(weightPeriod)
-        ? aggregateWeekly(daily.map((e) => ({ date: e.log_date, value: e.weight_kg }))).map((w) => ({
-            id: `wk-${w.date}`,
-            log_date: w.date,
-            weight_kg: Math.round(w.value * 10) / 10,
-          }))
-        : daily
-    );
-  }, [calPeriod, weightPeriod]);
+  }, [calTarget, calPeriod]);
 
   useEffect(() => {
     loadMonth();
   }, [loadMonth, refreshKey]);
 
   useEffect(() => {
-    loadWeek();
-  }, [loadWeek, refreshKey]);
-
-  useEffect(() => {
-    loadTrends();
-  }, [loadTrends, refreshKey]);
+    loadStats();
+  }, [loadStats, refreshKey]);
 
   const cells = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -260,6 +186,8 @@ export function History({ profile }: { profile: Profile }) {
         profile={profile}
         canAdd={selected <= today}
         onChanged={() => setRefreshKey((k) => k + 1)}
+        addRequested={addRequested}
+        onAddHandled={onAddHandled}
       />
 
       <section className="card">
@@ -274,7 +202,7 @@ export function History({ profile }: { profile: Profile }) {
             <div className="micro-label">Avg protein</div>
           </div>
           <div className="summary-stat">
-            <div className="summary-value">{weekStats?.bestDay ?? '—'}</div>
+            <div className="summary-value">{weekStats?.bestDate ? weekdayShort(weekStats.bestDate) : '—'}</div>
             <div className="micro-label">Best day</div>
           </div>
           <div className="summary-stat">

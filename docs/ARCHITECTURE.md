@@ -19,8 +19,8 @@ shaped the way it is. Update it when a data flow or a design decision changes.
 ┌──────────────┐  ┌──────────────────────────┐
 │   Supabase   │  │  Vercel serverless (api/) │
 │  Postgres +  │  │  analyze-food ─┐          │
-│  anon auth   │  │  coach ────────┼─► OpenRouter (LLMs)
-│  6 tables,   │  │  search-food ──► OpenFoodFacts
+│  anon auth   │  │   (session + daily cap) ─► OpenRouter (LLM)
+│  7 tables,   │  │  search-food ──► OpenFoodFacts
 │  RLS on all  │  └──────────────────────────┘
 └──────────────┘
 ```
@@ -39,37 +39,24 @@ launch. One device = one user. There are no accounts, no login UI.
 
 ### A. Photo → logged food
 
-1. `PhotoTab.tsx` captures/uploads an image; `src/lib/image.ts` downscales and
-   compresses it to keep the request small.
+1. `PhotoTab.tsx` captures/uploads one or several images; `src/lib/image.ts` downscales
+   and compresses each, and `src/lib/photoBatch.ts` runs a multi-photo pick as a batch.
 2. `analyzeFoodImage()` in `src/lib/api.ts` POSTs base64 + optional user context to
-   `/api/analyze-food`.
-3. `api/analyze-food.ts` prompts a vision model (env `OPENROUTER_MODEL`) demanding **raw
+   `/api/analyze-food` with the user's Supabase session token.
+3. `api/analyze-food.ts` validates the request cheaply, then verifies the session and the
+   per-user daily cap (`AI_DAILY_LIMIT`, counted in `ai_usage`) BEFORE any paid work —
+   failing closed if Supabase isn't configured server-side. It then prompts a vision model (env `OPENROUTER_MODEL`) demanding **raw
    JSON only** for the full nutrient schema, `max_tokens: 750`. It strips code fences,
    `JSON.parse`s, and returns 422 with the raw text if unparseable (client can show it).
 4. Back in `lib/api.ts`, every field is coerced (`toNum`, whitelisted strings) into a
    `FoodDraft` — the model's types are never trusted.
-5. `FoodModal.tsx` lets the user adjust; `useFoodLog.addEntry` inserts into `food_log`.
+5. `FoodModal.tsx` lets the user adjust — one modal per photo for a batch ("Photo 2 of
+   3", Skip/Cancel); `useFoodLog.addEntry` inserts into `food_log`, and the food can be
+   saved to My Foods (`custom_food`) for one-tap re-logging.
    If the insert fails with a missing-column error (migration not applied), it retries
    with nutrient fields stripped and toasts a migration notice (`src/lib/db.ts`).
 
-### B. Coach turn
-
-1. `CoachPage.tsx` → `useCoach.sendMessage`. The hook assembles context from live app
-   state: profile (with `calorie_override ?? calorie_target`), today's totals + meals,
-   recent-day totals, recent weights, and the **last 8 messages only** (deliberate token
-   cap). Conversation lives in `sessionStorage` — survives tab switches, resets per session.
-2. `useCoach` fetches `/api/coach` directly (the one endpoint not routed through
-   `lib/api.ts`).
-3. `api/coach.ts` builds one enriched user message embedding all numbers, prepends the
-   system prompt (concise coach, ≤180 words, Singapore dishes are first-class,
-   plain-prose output), and calls the primary model (`COACH_MODEL`), `max_tokens: 400`.
-   On any failure it retries once with `COACH_FALLBACK_MODEL`; if both fail, 502 with
-   truncated per-model detail. The response includes which model answered.
-4. On success the client best-effort inserts the exchange into `coach_log`
-   (`user_message`, `assistant_reply`, `model`, `total_tokens`) — a fire-and-forget
-   usage/audit trail that must never break the chat.
-
-### C. Barcode / text search → logged food
+### B. Barcode / text search → logged food
 
 1. `ScanTab.tsx` (ZXing camera decode) or `SearchTab.tsx` → `lookupBarcode()` /
    `searchFoods()` in `lib/api.ts` → GET `/api/search-food?barcode=…|query=…`.
@@ -98,12 +85,13 @@ launch. One device = one user. There are no accounts, no login UI.
   migrations are automated.
 - **Secrets only in serverless functions.** The `/api` tier exists almost entirely for
   this. Anything needing `OPENROUTER_API_KEY` (or any future paid/secret upstream) goes
-  there; the endpoints are otherwise **unauthenticated** — cost caps (`max_tokens`,
-  payload limits) are the blast-radius control. See `serverless-api-design` +
-  `security-audit` skills.
-- **Two models for the coach, one for vision.** Text coaching uses a cheap primary with
-  an independent fallback (different provider) for availability; vision uses one model.
-  All env-overridable so model churn never needs a code change.
+  there. The paid endpoint (`analyze-food`) requires a session and caps each user per
+  24h; `search-food` (free upstream) stays open. Cost caps (`max_tokens`, the daily
+  limit) bound the blast radius. See `serverless-api-design` + `security-audit` skills.
+- **One env-overridable vision model** (`OPENROUTER_MODEL`), so model churn never needs
+  a code change.
+- **The coach was removed (October 2026)** along with its endpoint, hooks and table
+  definition; pre-existing databases keep an orphaned `coach_log` table.
 
 ## Roadmap context
 
@@ -113,14 +101,14 @@ Two tracks, interleaved (see `prioritization-and-roadmapping` skill for the meth
   (✅ done 2026-07: Vitest harness on `lib/{calculations,units,date,db}` + CI running
   typecheck/build/test on every push — next rungs: lint/format, then widening test
   coverage per the tier list), insight features on already-logged data (trends,
-  weekly summaries, coach awareness of micros), UX refinements.
+  weekly summaries), UX refinements.
 - **Track B — grow toward multi-user** (option value): real auth with anonymous-account
   linking, server-mediated writes or per-user quotas for paid endpoints, rate limiting,
   error reporting, backups. The original gate — don't start Track B until Track A's
   safety net (tests + CI) exists — is now satisfied; Track B items are unblocked and
-  compete on the normal prioritization rubric. Note: `/api/coach` and `/api/analyze-food`
-  are unauthenticated paid endpoints live today (cost-capped but unmetered) — the
-  security-audit validation flagged this as the top Track B candidate.
+  compete on the normal prioritization rubric. The top item the security-audit validation
+  flagged — unauthenticated paid endpoints — shipped in October 2026 (session check +
+  daily cap on analyze-food).
 
 Rule of thumb inherited from the outgoing maintainer: reliability debt that bites
 weekly outranks speculative scale work; a feature is only worth building if it will be

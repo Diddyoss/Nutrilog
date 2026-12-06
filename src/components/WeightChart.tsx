@@ -28,13 +28,23 @@ export function WeightChart({ entries, units }: WeightChartProps) {
 
   const px = (i: number) => PAD + (i / (values.length - 1)) * (W - PAD * 2);
   const py = (v: number) => H - PAD - ((v - min) / span) * (H - PAD * 2);
-
   const points = values.map((v, i) => `${round1(px(i))},${round1(py(v))}`).join(' ');
   const unitLabel = units === 'imperial' ? 'lbs' : 'kg';
 
   return (
     <div className="weight-chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight trend">
+        <defs>
+          <linearGradient id="weight-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon
+          className="chart-area"
+          fill="url(#weight-area)"
+          points={`${PAD},${H - PAD} ${points} ${W - PAD},${H - PAD}`}
+        />
         <polyline
           className="chart-line"
           points={points}

@@ -1,9 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalorieRing } from './CalorieRing';
 import { MacroBars } from './MacroBars';
-import { MealSection, MEALS, MEAL_LABELS } from './MealSection';
-import { MealSectionSkeleton } from './Skeleton';
+import { MealSection } from './MealSection';
+import { MEALS, MEAL_LABELS } from '../lib/meals';
 import { AddFoodSheet } from './AddFoodSheet';
 import { FoodModal } from './FoodModal';
 import { NutrientPieChart } from './NutrientPieChart';
@@ -11,27 +10,30 @@ import { NutrientBreakdownTable } from './NutrientBreakdownTable';
 import { SupplementModal } from './SupplementModal';
 import { ActivitySection } from './ActivitySection';
 import { ActivityModal } from './ActivityModal';
+import { Presence } from './Presence';
+import { MealsCardSkeleton } from './Skeleton';
 import { useFoodLog } from '../hooks/useFoodLog';
 import { useSupplementLog } from '../hooks/useSupplementLog';
 import { useActivityLog } from '../hooks/useActivityLog';
-import { ALL_NUTRIENT_KEYS, sumNutrients } from '../lib/nutrientReference';
+import { useCustomFoods } from '../hooks/useCustomFoods';
+import { customFoodFromSaveFields, saveToLibraryByDefault, shouldSaveAsCustomFood } from '../lib/customFoods';
+import { useToast } from './Toast';
+import { microsFromRow, sumNutrients } from '../lib/nutrientReference';
 import { dayProgress, todayStr } from '../lib/date';
 import { haptic } from '../lib/haptics';
-import type { FoodDraft, FoodEntry, NutrientKey, NutrientValues, Profile } from '../types';
+import type { FoodDraft, FoodEntry, NutrientKey, Profile } from '../types';
 
 interface DayViewProps {
   date: string;
   profile: Profile;
   canAdd: boolean;
   onChanged?: () => void;
+  /** The nav + asked for the add-food sheet; opened (if allowed) then acknowledged. */
+  addRequested?: boolean;
+  onAddHandled?: () => void;
 }
 
 function entryToDraft(entry: FoodEntry): FoodDraft {
-  const micros: Partial<NutrientValues> = {};
-  for (const k of ALL_NUTRIENT_KEYS) {
-    const v = entry[k];
-    if (v != null) micros[k] = Number(v);
-  }
   return {
     food_name: entry.food_name,
     serving_size: entry.serving_size ?? '',
@@ -41,11 +43,18 @@ function entryToDraft(entry: FoodEntry): FoodDraft {
     fat_g: entry.fat_g,
     source: entry.source,
     perGram: null,
-    micros,
+    micros: microsFromRow(entry),
   };
 }
 
-export function DayView({ date, profile, canAdd, onChanged }: DayViewProps) {
+export function DayView({
+  date,
+  profile,
+  canAdd,
+  onChanged,
+  addRequested = false,
+  onAddHandled,
+}: DayViewProps) {
   const { byMeal, entries, totals, loading, addEntry, updateEntry, deleteEntry } = useFoodLog(
     date,
     onChanged
@@ -57,9 +66,29 @@ export function DayView({ date, profile, canAdd, onChanged }: DayViewProps) {
     addEntry: addActivity,
     deleteEntry: deleteActivity,
   } = useActivityLog(date, onChanged);
+  const {
+    foods: customFoods,
+    loading: customFoodsLoading,
+    available: customFoodsAvailable,
+    save: saveCustomFood,
+    touch: touchCustomFood,
+    remove: removeCustomFood,
+  } = useCustomFoods();
 
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [draft, setDraft] = useState<FoodDraft | null>(null);
+  // Drafts waiting to be confirmed: one normally, several after a multi-photo pick.
+  const [queue, setQueue] = useState<{
+    drafts: FoodDraft[];
+    index: number;
+    batch: number;
+    notice?: string;
+  } | null>(null);
+  const draft = queue ? queue.drafts[queue.index] : null;
+  const { toast } = useToast();
+  const startQueue = (drafts: FoodDraft[], notice?: string) =>
+    setQueue((q) => ({ drafts, index: 0, batch: (q?.batch ?? 0) + 1, notice }));
+  const nextDraft = () =>
+    setQueue((q) => (q && q.index + 1 < q.drafts.length ? { ...q, index: q.index + 1 } : null));
   const [editing, setEditing] = useState<FoodEntry | null>(null);
   const [suppOpen, setSuppOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -68,6 +97,13 @@ export function DayView({ date, profile, canAdd, onChanged }: DayViewProps) {
 
   const swipeRef = useRef<HTMLDivElement>(null);
   const nonce = useRef(0);
+  // The nav + lives outside this component. A pending request is consumed on
+  // mount too, so + from another tab opens the sheet once this view appears.
+  useEffect(() => {
+    if (!addRequested) return;
+    if (canAdd) setSheetOpen(true);
+    onAddHandled?.();
+  }, [addRequested, canAdd, onAddHandled]);
 
   const isToday = date === todayStr();
   const target = profile.calorie_override ?? profile.calorie_target;
@@ -172,18 +208,14 @@ export function DayView({ date, profile, canAdd, onChanged }: DayViewProps) {
       />
 
       {loading ? (
-        <div className="meals">
-          <MealSectionSkeleton />
-          <MealSectionSkeleton />
-          <MealSectionSkeleton />
-        </div>
+        <MealsCardSkeleton />
       ) : entries.length === 0 ? (
         <div className="empty-state">
           <p>Nothing logged {isToday ? 'yet today' : 'on this day'}.</p>
           {canAdd && <p className="muted">Tap + to log your first meal.</p>}
         </div>
       ) : (
-        <div className="meals">
+        <section className="card meals-card" aria-label="Meals">
           {MEALS.map((meal) => (
             <MealSection
               key={meal}
@@ -193,68 +225,99 @@ export function DayView({ date, profile, canAdd, onChanged }: DayViewProps) {
               onDelete={deleteEntry}
             />
           ))}
-        </div>
-      )}
-
-      {canAdd && (
-        <button
-          className="fab"
-          onClick={() => {
-            haptic('light');
-            setSheetOpen(true);
-          }}
-          aria-label="Add food"
-          type="button"
-        >
-          <Plus size={26} />
-        </button>
+        </section>
       )}
 
       <AddFoodSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        onResult={(d) => {
+        onResults={(drafts, notice) => {
           setSheetOpen(false);
-          setDraft(d);
+          startQueue(drafts, notice);
         }}
+        customFoods={customFoods}
+        customFoodsLoading={customFoodsLoading}
+        customFoodsAvailable={customFoodsAvailable}
+        onRemoveCustomFood={removeCustomFood}
       />
 
-      {draft && (
-        <FoodModal
-          title="Confirm food"
-          saveLabel="Add to Log"
-          draft={draft}
-          impact={addImpact}
-          onClose={() => setDraft(null)}
-          onSave={(fields) => addEntry(fields)}
-        />
-      )}
+      {/* Presence keeps each modal mounted through its exit animation, so
+          every close path — backdrop, Cancel, Escape, or state cleared
+          after a save — animates. */}
+      <Presence show={!!(queue && draft)}>
+        {queue && draft && (
+          <FoodModal
+            key={`${queue.batch}-${queue.index}`}
+            title="Confirm food"
+            saveLabel="Add to Log"
+            draft={draft}
+            impact={addImpact}
+            progress={queue.drafts.length > 1 ? `Photo ${queue.index + 1} of ${queue.drafts.length}` : undefined}
+            notice={queue.notice}
+            cancelLabel={queue.index + 1 < queue.drafts.length ? 'Skip' : 'Cancel'}
+            // Re-logging a saved food needs no checkbox: it's already in My Foods.
+            saveToLibraryDefault={draft.custom_food_id ? undefined : saveToLibraryByDefault(draft.source)}
+            onClose={nextDraft}
+            onSave={async (fields, { saveToLibrary }) => {
+              const ok = await addEntry(fields);
+              if (!ok) return;
+              haptic('success');
+              nextDraft();
+              // Re-logging a saved food only bumps its usage; otherwise save (or
+              // refresh by name) if the box was ticked.
+              if (draft.custom_food_id) {
+                void touchCustomFood(draft.custom_food_id);
+              } else if (shouldSaveAsCustomFood(fields, saveToLibrary)) {
+                const saved = await saveCustomFood(customFoodFromSaveFields(fields));
+                if (saved && fields.source !== 'manual') toast('Saved to My Foods');
+              }
+            }}
+          />
+        )}
+      </Presence>
 
-      {editing && (
-        <FoodModal
-          title="Edit food"
-          saveLabel="Save Changes"
-          draft={entryToDraft(editing)}
-          initialMeal={editing.meal}
-          impact={editImpact}
-          onClose={() => setEditing(null)}
-          onSave={(fields) => updateEntry(editing.id, fields)}
-        />
-      )}
+      <Presence show={!!editing}>
+        {editing && (
+          <FoodModal
+            title="Edit food"
+            saveLabel="Save Changes"
+            draft={entryToDraft(editing)}
+            initialMeal={editing.meal}
+            impact={editImpact}
+            onClose={() => setEditing(null)}
+            onSave={async (fields) => {
+              const ok = await updateEntry(editing.id, fields);
+              if (!ok) return;
+              haptic('success');
+              setEditing(null);
+            }}
+          />
+        )}
+      </Presence>
 
-      {suppOpen && (
+      <Presence show={suppOpen}>
         <SupplementModal
           onClose={() => setSuppOpen(false)}
-          onSave={(fields) => addSupplement(fields)}
+          onSave={async (fields) => {
+            const ok = await addSupplement(fields);
+            if (!ok) return;
+            haptic('success');
+            setSuppOpen(false);
+          }}
         />
-      )}
+      </Presence>
 
-      {activityOpen && (
+      <Presence show={activityOpen}>
         <ActivityModal
           onClose={() => setActivityOpen(false)}
-          onSave={(fields) => addActivity(fields)}
+          onSave={async (fields) => {
+            const ok = await addActivity(fields);
+            if (!ok) return;
+            haptic('success');
+            setActivityOpen(false);
+          }}
         />
-      )}
+      </Presence>
     </>
   );
 }

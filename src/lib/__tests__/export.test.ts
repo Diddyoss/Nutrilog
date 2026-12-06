@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvEscape, exportFilename, rangeBounds, toCsv } from './export';
+import { csvEscape, exportFilename, rangeBounds, toCsv } from '../export';
 
 // 2026-12-06 is a Sunday.
 const TODAY = '2026-12-06';

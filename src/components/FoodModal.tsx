@@ -1,12 +1,9 @@
 import { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { useEscapeKey } from '../hooks/useEscapeKey';
-import { useExitTransition } from '../hooks/useExitTransition';
-import { useScrollLock } from '../hooks/useScrollLock';
 import { defaultMealForNow } from '../lib/date';
-import { haptic } from '../lib/haptics';
-import { scrollFocusedFieldIntoView } from '../lib/motion';
-import { MEAL_LABELS, MEALS } from './MealSection';
+import { MEAL_LABELS, MEALS } from '../lib/meals';
+import { gramsIn, servingQuantity } from '../lib/serving';
+import { Modal } from './Modal';
 import {
   ALL_NUTRIENT_KEYS,
   GROUP_LABELS,
@@ -23,14 +20,6 @@ import type {
 } from '../types';
 
 const MICRO_VIEWS = ['vitamins', 'minerals', 'fats', 'fatty_acids'] as const;
-
-/** Extract the quantity from a serving string: prefers grams/ml, falls back to the first number. */
-function parseQty(s: string): number | null {
-  const metric = s.match(/(\d+(?:[.,]\d+)?)\s*(?:g|grams?|ml)\b/i);
-  if (metric) return parseFloat(metric[1].replace(',', '.'));
-  const any = s.match(/(\d+(?:[.,]\d+)?)/);
-  return any ? parseFloat(any[1].replace(',', '.')) : null;
-}
 
 function round1str(n: number): string {
   return String(Math.round(n * 10) / 10);
@@ -112,16 +101,35 @@ interface FoodModalProps {
   draft: FoodDraft;
   initialMeal?: Meal;
   impact?: FoodImpact;
-  /** Returns whether the save succeeded — on true the modal animates itself closed. */
-  onSave: (fields: FoodSaveFields) => Promise<boolean> | boolean;
+  onSave: (fields: FoodSaveFields, options: { saveToLibrary: boolean }) => Promise<void> | void;
   onClose: () => void;
+  /** Show a "Save to My Foods" checkbox, starting in this state. Omit to hide it. */
+  saveToLibraryDefault?: boolean;
+  /** e.g. "Photo 2 of 4" when reviewing a batch. */
+  progress?: string;
+  /** Note about photos in the batch that didn't make it. */
+  notice?: string;
+  /** Label for the dismiss button; "Skip" while reviewing a batch. */
+  cancelLabel?: string;
 }
 
 function numStr(v: number | null): string {
   return v === null || v === undefined ? '' : String(Math.round(v * 10) / 10);
 }
 
-export function FoodModal({ title, saveLabel, draft, initialMeal, impact, onSave, onClose }: FoodModalProps) {
+export function FoodModal({
+  title,
+  saveLabel,
+  draft,
+  initialMeal,
+  impact,
+  onSave,
+  onClose,
+  saveToLibraryDefault,
+  progress,
+  notice,
+  cancelLabel = 'Cancel',
+}: FoodModalProps) {
   const [name, setName] = useState(draft.food_name);
   const [serving, setServing] = useState(draft.serving_size);
   const [meal, setMeal] = useState<Meal>(initialMeal ?? defaultMealForNow());
@@ -133,14 +141,12 @@ export function FoodModal({ title, saveLabel, draft, initialMeal, impact, onSave
   const [microsOpen, setMicrosOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { closing, requestClose } = useExitTransition(onClose);
-  useScrollLock();
-  useEscapeKey(requestClose);
+  const [saveToLibrary, setSaveToLibrary] = useState(saveToLibraryDefault ?? false);
 
   // Original values captured on open — all proportional rescaling is anchored
   // here so repeated edits never compound rounding drift.
   const baseline = useRef({
-    qty: parseQty(draft.serving_size),
+    qty: servingQuantity(draft.serving_size),
     calories: draft.calories,
     protein: draft.protein_g,
     carbs: draft.carbs_g,
@@ -162,21 +168,18 @@ export function FoodModal({ title, saveLabel, draft, initialMeal, impact, onSave
     setServing(value);
 
     const b = baseline.current;
-    const newQty = parseQty(value);
+    const newQty = servingQuantity(value);
     const ratio = b.qty && b.qty > 0 && newQty && newQty > 0 ? newQty / b.qty : null;
 
     // Exact per-gram data (from a database/scan result) wins for macros when grams are typed.
-    const gramMatch = value.match(/(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b/i);
-    if (draft.perGram && gramMatch) {
-      const grams = parseFloat(gramMatch[1].replace(',', '.'));
-      if (Number.isFinite(grams) && grams > 0) {
-        setCalories(String(Math.round(draft.perGram.calories * grams)));
-        setProtein(round1str(draft.perGram.protein_g * grams));
-        setCarbs(round1str(draft.perGram.carbs_g * grams));
-        setFat(round1str(draft.perGram.fat_g * grams));
-        if (ratio !== null) scaleMicrosFromBaseline(ratio);
-        return;
-      }
+    const grams = gramsIn(value);
+    if (draft.perGram && grams !== null && grams > 0) {
+      setCalories(String(Math.round(draft.perGram.calories * grams)));
+      setProtein(round1str(draft.perGram.protein_g * grams));
+      setCarbs(round1str(draft.perGram.carbs_g * grams));
+      setFat(round1str(draft.perGram.fat_g * grams));
+      if (ratio !== null) scaleMicrosFromBaseline(ratio);
+      return;
     }
 
     // Otherwise scale everything by the quantity ratio vs the original serving
@@ -216,7 +219,7 @@ export function FoodModal({ title, saveLabel, draft, initialMeal, impact, onSave
     const microValues = {} as NutrientValues;
     for (const k of ALL_NUTRIENT_KEYS) microValues[k] = parseFloat(micros[k]) || 0;
     try {
-      const ok = await onSave({
+      await onSave({
         food_name: name.trim(),
         serving_size: serving.trim() || null,
         meal,
@@ -226,190 +229,203 @@ export function FoodModal({ title, saveLabel, draft, initialMeal, impact, onSave
         fat_g: parseFloat(fat) || 0,
         source: draft.source,
         ...microValues,
-      });
-      if (ok) {
-        haptic('success');
-        requestClose();
-      }
+      }, { saveToLibrary: saveToLibraryDefault !== undefined && saveToLibrary });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className={`modal-overlay${closing ? ' closing' : ''}`} onClick={requestClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} onFocus={scrollFocusedFieldIntoView}>
-        <div className="modal-head">
+    <Modal onClose={onClose}>
+      <div className="modal-head">
+        <div className="modal-title-group">
           <h2 className="modal-title">{title}</h2>
-          <span className="badge">{SOURCE_LABELS[draft.source]}</span>
+          {progress && <span className="caption">{progress}</span>}
         </div>
+        <span className="badge">{SOURCE_LABELS[draft.source]}</span>
+      </div>
 
-        {draft.source === 'ai_photo' && (
-          <p className="caption">
-            AI estimate — adjust if needed
-            {draft.confidence ? ` · confidence: ${draft.confidence}` : ''}
-          </p>
-        )}
-        {draft.note && <p className="caption muted">{draft.note}</p>}
-        {draft.has_macros === false && <p className="caption">Macros unavailable — enter manually</p>}
+      {notice && <p className="caption notice">{notice}</p>}
 
-        <div className="field">
-          <label className="field-label">Food name</label>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+      {draft.source === 'ai_photo' && (
+        <p className="caption">
+          AI estimate — adjust if needed
+          {draft.confidence ? ` · confidence: ${draft.confidence}` : ''}
+        </p>
+      )}
+      {draft.note && <p className="caption muted">{draft.note}</p>}
+      {draft.has_macros === false && <p className="caption">Macros unavailable — enter manually</p>}
+
+      <div className="field">
+        <label className="field-label">Food name</label>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+
+      <div className="field">
+        <label className="field-label">Serving size</label>
+        <input
+          className="input"
+          placeholder="e.g. 1 cup, 150g, 1 scoop"
+          value={serving}
+          onChange={(e) => handleServingChange(e.target.value)}
+        />
+      </div>
+
+      <div className="field">
+        <label className="field-label">Meal</label>
+        <div className="segmented wrap">
+          {MEALS.map((m) => (
+            <button key={m} className={meal === m ? 'active' : ''} onClick={() => setMeal(m)} type="button">
+              {MEAL_LABELS[m]}
+            </button>
+          ))}
         </div>
+      </div>
 
-        <div className="field">
-          <label className="field-label">Serving size</label>
-          <input
-            className="input"
-            placeholder="e.g. 1 cup, 150g, 1 scoop"
-            value={serving}
-            onChange={(e) => handleServingChange(e.target.value)}
-          />
-        </div>
+      <div className="field">
+        <label className="field-label">Calories (kcal)</label>
+        <input
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min="0"
+          value={calories}
+          onChange={(e) => handleCaloriesChange(e.target.value)}
+        />
+      </div>
 
+      <div className="grid-3">
         <div className="field">
-          <label className="field-label">Meal</label>
-          <div className="segmented wrap">
-            {MEALS.map((m) => (
-              <button key={m} className={meal === m ? 'active' : ''} onClick={() => setMeal(m)} type="button">
-                {MEAL_LABELS[m]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="field">
-          <label className="field-label">Calories (kcal)</label>
+          <label className="field-label">Protein g</label>
           <input
             className="input"
             type="number"
-            inputMode="numeric"
+            inputMode="decimal"
             min="0"
-            value={calories}
-            onChange={(e) => handleCaloriesChange(e.target.value)}
+            value={protein}
+            onChange={(e) => setProtein(e.target.value)}
           />
         </div>
-
-        <div className="grid-3">
-          <div className="field">
-            <label className="field-label">Protein g</label>
-            <input
-              className="input"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              value={protein}
-              onChange={(e) => setProtein(e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field-label">Carbs g</label>
-            <input
-              className="input"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              value={carbs}
-              onChange={(e) => setCarbs(e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label className="field-label">Fat g</label>
-            <input
-              className="input"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              value={fat}
-              onChange={(e) => setFat(e.target.value)}
-            />
-          </div>
+        <div className="field">
+          <label className="field-label">Carbs g</label>
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            value={carbs}
+            onChange={(e) => setCarbs(e.target.value)}
+          />
         </div>
-
-        <div className="micro-section">
-          <button
-            type="button"
-            className="micro-toggle"
-            onClick={() => setMicrosOpen((o) => !o)}
-            aria-expanded={microsOpen}
-          >
-            <span className="field-label">Micronutrients (tap to edit)</span>
-            <ChevronDown size={16} className={`chevron${microsOpen ? ' open' : ''}`} />
-          </button>
-          {microsOpen && (
-            <div className="micro-groups">
-              {MICRO_VIEWS.map((group) => (
-                <div key={group} className="micro-group">
-                  <div className="micro-subhead">{GROUP_LABELS[group]}</div>
-                  {NUTRIENT_GROUPS[group].map((key) => (
-                    <div key={key} className="micro-field">
-                      <label className="micro-field-label">
-                        {NUTRIENT_META[key].label} ({NUTRIENT_META[key].unit})
-                      </label>
-                      <input
-                        className="input"
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        value={micros[key]}
-                        onChange={(e) => setMicro(key, e.target.value)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {impact && (
-          <div className="field">
-            <label className="field-label">Impact on daily targets</label>
-            <div className="impact-row">
-              <MiniRing
-                label="kcal"
-                colorClass="calories"
-                current={impact.baseline.calories + (parseFloat(calories) || 0)}
-                target={impact.targets.calories}
-              />
-              <MiniRing
-                label="Protein"
-                colorClass="protein"
-                current={impact.baseline.protein + (parseFloat(protein) || 0)}
-                target={impact.targets.protein}
-              />
-              <MiniRing
-                label="Carbs"
-                colorClass="carbs"
-                current={impact.baseline.carbs + (parseFloat(carbs) || 0)}
-                target={impact.targets.carbs}
-              />
-              <MiniRing
-                label="Fat"
-                colorClass="fat"
-                current={impact.baseline.fat + (parseFloat(fat) || 0)}
-                target={impact.targets.fat}
-              />
-            </div>
-          </div>
-        )}
-
-        <p className="caption muted">
-          Changing the serving or calories rescales the other values proportionally.
-        </p>
-
-        {error && <p className="caption error-text">{error}</p>}
-
-        <div className="modal-actions">
-          <button className="btn btn-secondary" onClick={requestClose} type="button">
-            Cancel
-          </button>
-          <button className="btn btn-primary" onClick={submit} disabled={saving} type="button">
-            {saving ? <span className="spinner" /> : saveLabel}
-          </button>
+        <div className="field">
+          <label className="field-label">Fat g</label>
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            value={fat}
+            onChange={(e) => setFat(e.target.value)}
+          />
         </div>
       </div>
-    </div>
+
+      <div className="micro-section">
+        <button
+          type="button"
+          className="micro-toggle"
+          onClick={() => setMicrosOpen((o) => !o)}
+          aria-expanded={microsOpen}
+        >
+          <span className="field-label">Micronutrients (tap to edit)</span>
+          <ChevronDown size={16} className={`chevron${microsOpen ? ' open' : ''}`} />
+        </button>
+        {microsOpen && (
+          <div className="micro-groups">
+            {MICRO_VIEWS.map((group) => (
+              <div key={group} className="micro-group">
+                <div className="micro-subhead">{GROUP_LABELS[group]}</div>
+                {NUTRIENT_GROUPS[group].map((key) => (
+                  <div key={key} className="micro-field">
+                    <label className="micro-field-label">
+                      {NUTRIENT_META[key].label} ({NUTRIENT_META[key].unit})
+                    </label>
+                    <input
+                      className="input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      value={micros[key]}
+                      onChange={(e) => setMicro(key, e.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {impact && (
+        <div className="field">
+          <label className="field-label">Impact on daily targets</label>
+          <div className="impact-row">
+            <MiniRing
+              label="kcal"
+              colorClass="calories"
+              current={impact.baseline.calories + (parseFloat(calories) || 0)}
+              target={impact.targets.calories}
+            />
+            <MiniRing
+              label="Protein"
+              colorClass="protein"
+              current={impact.baseline.protein + (parseFloat(protein) || 0)}
+              target={impact.targets.protein}
+            />
+            <MiniRing
+              label="Carbs"
+              colorClass="carbs"
+              current={impact.baseline.carbs + (parseFloat(carbs) || 0)}
+              target={impact.targets.carbs}
+            />
+            <MiniRing
+              label="Fat"
+              colorClass="fat"
+              current={impact.baseline.fat + (parseFloat(fat) || 0)}
+              target={impact.targets.fat}
+            />
+          </div>
+        </div>
+      )}
+
+      <p className="caption muted">
+        Changing the serving or calories rescales the other values proportionally.
+      </p>
+
+      {saveToLibraryDefault !== undefined && (
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={saveToLibrary}
+            onChange={(e) => setSaveToLibrary(e.target.checked)}
+          />
+          <span className="check-text">
+            <span>Save to My Foods</span>
+            <span className="caption muted">Log it again from the Manual tab</span>
+          </span>
+        </label>
+      )}
+
+      {error && <p className="caption error-text">{error}</p>}
+
+      <div className="modal-actions">
+        <button className="btn btn-secondary" onClick={onClose} type="button">
+          {cancelLabel}
+        </button>
+        <button className="btn btn-primary" onClick={submit} disabled={saving} type="button">
+          {saving ? <span className="spinner" /> : saveLabel}
+        </button>
+      </div>
+    </Modal>
   );
 }

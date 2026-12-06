@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateWeekly, isWeeklyPeriod, weekStartOf } from './trends';
+import { aggregateWeekly, isWeeklyPeriod, weekStartOf } from '../trends';
 
 describe('weekStartOf', () => {
   it('maps a Saturday to the preceding Monday', () => {
