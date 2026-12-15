@@ -188,3 +188,75 @@ export interface SearchResult {
   micros_per_100g?: Partial<Record<NutrientKey, number>>;
   micros_serving?: Partial<Record<NutrientKey, number>>;
 }
+
+// ============ Workouts (migration 007) ============
+
+/** Muscle regions drawn on the body map. Stored as plain text in exercise.primary/secondary_muscles. */
+export type MuscleId =
+  | 'chest'
+  | 'shoulders'
+  | 'rear_delts'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'abs'
+  | 'obliques'
+  | 'traps'
+  | 'upper_back'
+  | 'lats'
+  | 'lower_back'
+  | 'glutes'
+  | 'quads'
+  | 'hamstrings'
+  | 'adductors'
+  | 'calves';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  muscle_group: string;
+  equipment: string;
+  primary_muscles: MuscleId[];
+  secondary_muscles: MuscleId[];
+}
+
+export type ExerciseSaveFields = Omit<Exercise, 'id'>;
+
+export interface TemplateExercise {
+  exercise_id: string;
+  sets: number;
+  reps_min: number;
+  reps_max: number;
+  rest_seconds: number;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  notes: string | null;
+  exercises: TemplateExercise[];
+  updated_at: string;
+}
+
+export interface WorkoutSession {
+  id: string;
+  log_date: string;
+  name: string;
+  template_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  notes: string | null;
+  calories_burned: number | null;
+}
+
+export interface WorkoutSet {
+  id: string;
+  session_id: string;
+  exercise_id: string;
+  set_number: number;
+  weight_kg: number;
+  reps: number;
+  rpe: number | null;
+  completed: boolean;
+  created_at: string;
+}

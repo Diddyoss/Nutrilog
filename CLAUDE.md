@@ -1,10 +1,15 @@
 # NutriLog — Project Guide
 
-Personal nutrition and calorie tracker: food logging (barcode scan, AI photo analysis
-incl. several photos at once, text search, manual entry, and a personal "My Foods"
-library for re-logging), micronutrient/fatty-acid tracking, supplements, activity
-(calories burned; net = food − burned), weight trends, BMR/TDEE targets that update
-when weight is logged, and CSV export. (The AI coach was removed in October 2026.)
+Personal nutrition and training tracker, used by me and a few friends: food logging (barcode
+scan, AI photo analysis incl. several photos at once, text search, manual entry, and a personal
+"My Foods" library for re-logging), micronutrient/fatty-acid tracking, supplements, activity
+(calories burned; net = food − burned), weight trends, BMR/TDEE targets that update when
+weight is logged, CSV export, and **workouts** (Train tab: muscle-fatigue body map, session
+logging, designed workout plans). (The AI coach was removed in October 2026.)
+
+**Direction (Dec 2026):** NutriLog is the ONE app for food + workouts, so all my data lives in
+my own Supabase. StrongSplit (`~/Workoutlog`) is retired; the Telegram bot (`~/telegram-bot`)
+is parked. Work through the Roadmap below; don't start anything outside it without asking.
 
 **Live on Vercel for daily personal use. `main` is production — every push deploys.**
 Agent sessions have no Supabase/Vercel/OpenRouter dashboard credentials: anything
@@ -22,14 +27,16 @@ api/                    Vercel serverless functions (the ONLY place secrets are 
 src/
   App.tsx               App shell. NO router — manual tab state (useState<Tab>)
   types.ts              Central types. Row types mirror DB columns 1:1 — change with schema
-  pages/                Today, History, Profile, Settings, Onboarding
+  pages/                Today, History, Train, Settings, Profile (opened from Settings), Onboarding
+                        Train = Body (fatigue map) / Log (sessions by day) / Plans (designer)
   components/           Presentational/interactive components. Shared primitives:
                         Modal (bottom-sheet dialog: scroll-lock, Escape, exit animation),
                         Presence (keeps an overlay mounted through its exit), Portal
-                        (anything position:fixed renders under <body>), ConfirmDeleteButton
+                        (anything position:fixed renders under <body>), ConfirmDeleteButton.
+                        BodyMap = front/back muscle SVG shaded by fatigue or planned load
   hooks/                ALL Supabase data access lives here (useDailyLog = shared per-day
                         CRUD behind useFoodLog/useSupplementLog/useActivityLog; useProfile,
-                        useWeightLog, useCustomFoods) — UI never queries directly — plus UI
+                        useWeightLog, useCustomFoods, useWorkouts) — UI never queries directly — plus UI
                         interaction hooks (usePresence, useDragDismiss, useMountAnimation,
                         useScrollLock, useEscapeKey, useConfirmTap)
   lib/
@@ -42,13 +49,15 @@ src/
     stats.ts            Daily intake/burn series and weekly summaries (History)
     trends.ts           Chart periods (1W/1M/3M/All) + weekly aggregation
     export.ts           CSV export ranges, filenames, RFC 4180 escaping
+    workouts.ts         Pure workout maths: volume, e1RM/PRs, muscle fatigue model, plan load,
+                        planned sets. muscles.ts = 17 muscle regions; exerciseLibrary.ts = starter list
     customFoods.ts, photoBatch.ts, serving.ts, meals.ts   My Foods rules, multi-photo
                         batching, serving parsing, meal constants
     haptics.ts, motion.ts   Vibration patterns (no-op where unsupported) + reduced-motion
     date.ts, units.ts, image.ts   Date keys, metric/imperial, photo compression
 supabase/
   schema.sql            CANONICAL full schema snapshot (see Database rules below)
-  migrations/           Incremental migrations 002–006 (001 never existed)
+  migrations/           Incremental migrations 002–007 (001 never existed)
 ```
 
 Layering rules (enforced by convention, keep them):
@@ -103,9 +112,13 @@ Rules:
 
 ## Database — read before touching schema
 
-Seven tables, all with RLS + owner policy + `user_id uuid not null default auth.uid()`:
+Eleven tables, all with RLS + owner policy + `user_id uuid not null default auth.uid()`:
 `user_profile`, `food_log`, `weight_log`, `supplement_log`, `activity_log`, `custom_food`
-(My Foods, migration 005), `ai_usage` (photo-analysis counter, migration 006).
+(My Foods, migration 005), `ai_usage` (photo-analysis counter, migration 006), and the
+workout tables from migration 007: `exercise` (per-user library with primary/secondary
+muscles), `workout_template` (designed plans, exercises as jsonb), `workout_session`,
+`workout_set`. Finishing a workout with calories also writes an `activity_log` row, so net
+calories stay food − activity_log.
 `food_log`/`supplement_log` carry ~20 micronutrient/fatty-acid columns each.
 Production databases created before October 2026 also still hold an orphaned
 `coach_log` table from the removed coach; nothing reads it, and schema.sql no longer
@@ -115,7 +128,7 @@ Hard rules (skill: `database-schema-evolution`):
 1. `supabase/schema.sql` is the **canonical snapshot**. Any migration must update it in
    the same commit so a fresh install from schema.sql alone reaches the same end state.
 2. `supabase/migrations/` is incremental and partial: **001 never existed** (baseline =
-   schema.sql). Numbering continues from 007.
+   schema.sql). Numbering continues from 008.
 3. Migrations are **applied by a human pasting SQL into the Supabase dashboard SQL
    editor** — there is no runner, no Supabase CLI config. Therefore every migration must
    be idempotent (`create table if not exists`, `add column if not exists`) and safe to
@@ -157,6 +170,9 @@ Hard rules (skill: `database-schema-evolution`):
   explaining why. Linear history, no merge commits. Direct-to-main is the current norm
   for verified small changes; branch for risky/schema/security work (skill:
   `git-workflow-hygiene`).
+- **Health data stays in-app:** Apple Watch / Apple Health data never leaves this app — not to
+  Grok bots, not in exports. Anything sent to an AI model or bot is a minimised summary
+  (totals, not raw rows).
 - **Never trust LLM output:** every field from `/api/analyze-food` and search results is
   coerced (`toNum`, string checks) in `src/lib/api.ts`. Keep that pattern for new fields.
 - **Cost caps are deliberate:** `max_tokens: 750` and the per-user `AI_DAILY_LIMIT` on
@@ -174,7 +190,7 @@ Hard rules (skill: `database-schema-evolution`):
 | Every `src/lib/*` module and `api/analyze-food` are tested; `src/hooks/`, `src/components/`, `src/pages/`, `api/search-food` are not | `test-harness-bootstrap` (hooks/components are Tier 4 — extract pure logic first) |
 | No lint/format config — the next CI rung (CI itself is green) | `ci-and-quality-tooling` step 6 |
 | CI on direct pushes to `main` is advisory (deploy races the check); no branch protection | human decision — see the CI note in Commands |
-| Orphaned `coach_log` table in pre-October production DBs | `database-schema-evolution` (a 007 `drop table if exists` once its rows are no longer wanted — human decision) |
+| Orphaned `coach_log` table in pre-October production DBs | `database-schema-evolution` (an 008 `drop table if exists` once its rows are no longer wanted — human decision) |
 
 ## Skill index — when to reach for what
 
@@ -202,3 +218,12 @@ verified:` evidence — use it to fan out well-scoped work (tests, CI, debugging
 cheaply. Validated live in `docs/SKILL-VALIDATION.md`.
 
 Architecture narrative, data-flow walkthroughs, and roadmap context: `docs/ARCHITECTURE.md`.
+
+## Roadmap (Dec 2026)
+
+| Block | What | Status |
+| --- | --- | --- |
+| 1 | Workout logging. Brief: `docs/briefs/block-1-workouts.md`; decisions: `DECISIONS.md` | **In progress.** Done: migration 007, Train tab (fatigue body map, session logging with PR badges, plan designer), `workouts.ts` + tests. Left: rest timer, exercise detail screen, workouts CSV export, "copy today's summary" |
+| 2 | Grok bridge OUT: Vercel cron posts a daily summary (food totals + workouts only) to my Grok Bot routines' webhook URLs, replacing the manual CSV/texting | Planned |
+| 3 | Grok bridge IN + audit: `api/agent-inbox` with one key per bot; bot writes land as *pending* and I approve them in the app; every inbound/outbound call and every AI call logged (what, to whom, when, result); monthly AI budget cap | Planned |
+| Later | Apple Watch → `api/health-import` via iOS Shortcuts, stays in-app only | On hold (my choice) |

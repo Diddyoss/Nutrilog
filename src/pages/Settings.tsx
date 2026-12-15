@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { ChevronRight, Download } from 'lucide-react';
 import { useToast } from '../components/Toast';
 import { useConfirmTap } from '../hooks/useConfirmTap';
 import { supabase } from '../lib/supabase';
@@ -13,11 +13,14 @@ import {
   type ExportRange,
 } from '../lib/export';
 import { haptic } from '../lib/haptics';
+import { formatWeight } from '../lib/units';
 import type { FoodEntry, Profile, Units } from '../types';
 
 interface SettingsPageProps {
   profile: Profile;
   onUpdateProfile: (patch: Partial<Profile>) => Promise<boolean>;
+  /** Profile lives under Settings since Train took its nav slot. */
+  onOpenProfile: () => void;
 }
 
 const EXPORT_COLUMNS = [
@@ -34,7 +37,7 @@ const EXPORT_COLUMNS = [
 ] as const satisfies readonly (keyof FoodEntry)[];
 // log_date is published as "date" — the header earlier exports used.
 
-export function SettingsPage({ profile, onUpdateProfile }: SettingsPageProps) {
+export function SettingsPage({ profile, onUpdateProfile, onOpenProfile }: SettingsPageProps) {
   const [override, setOverride] = useState(
     profile.calorie_override !== null ? String(profile.calorie_override) : ''
   );
@@ -114,6 +117,17 @@ export function SettingsPage({ profile, onUpdateProfile }: SettingsPageProps) {
         <div className="micro-label">Settings</div>
         <h1 className="page-title">Preferences</h1>
       </header>
+
+      <button className="card settings-link" onClick={onOpenProfile} type="button">
+        <span className="settings-link-text">
+          <span className="entry-name">Profile</span>
+          <span className="entry-meta">
+            {profile.name ? `${profile.name} · ` : ''}
+            {formatWeight(profile.weight_kg, profile.units)} · weight log and targets
+          </span>
+        </span>
+        <ChevronRight size={18} className="muted" />
+      </button>
 
       <section className="card">
         <div className="field">

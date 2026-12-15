@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { ProfileWizard } from '../components/ProfileWizard';
 import { WeightChart } from '../components/WeightChart';
 import { useToast } from '../components/Toast';
@@ -22,9 +23,11 @@ interface ProfilePageProps {
   profile: Profile;
   onSaveProfile: (input: ProfileInput) => Promise<boolean>;
   onUpdateProfile: (patch: Partial<Profile>) => Promise<boolean>;
+  /** Back to Settings, where Profile is opened from. */
+  onBack: () => void;
 }
 
-export function ProfilePage({ profile, onSaveProfile, onUpdateProfile }: ProfilePageProps) {
+export function ProfilePage({ profile, onSaveProfile, onUpdateProfile, onBack }: ProfilePageProps) {
   const [name, setName] = useState(profile.name ?? '');
   const [editing, setEditing] = useState(false);
   const { weights, reload: reloadWeights } = useWeightLog(30);
@@ -79,6 +82,9 @@ export function ProfilePage({ profile, onSaveProfile, onUpdateProfile }: Profile
   return (
     <div className="page">
       <header className="page-header">
+        <button className="btn-text page-back" onClick={onBack} type="button">
+          <ChevronLeft size={16} /> Settings
+        </button>
         <div className="micro-label">Profile</div>
         <h1 className="page-title">{profile.name || 'Your stats'}</h1>
       </header>

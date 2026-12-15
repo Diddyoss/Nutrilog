@@ -3,6 +3,7 @@ import { BottomNav } from './components/BottomNav';
 import type { Tab } from './components/BottomNav';
 import { Today } from './pages/Today';
 import { History } from './pages/History';
+import { Train } from './pages/Train';
 import { ProfilePage } from './pages/Profile';
 import { SettingsPage } from './pages/Settings';
 import { Onboarding } from './pages/Onboarding';
@@ -74,10 +75,18 @@ export default function App() {
         {tab === 'history' && (
           <History profile={profile} addRequested={addRequested} onAddHandled={onAddHandled} />
         )}
+        {tab === 'train' && <Train profile={profile} />}
         {tab === 'profile' && (
-          <ProfilePage profile={profile} onSaveProfile={saveProfile} onUpdateProfile={updateProfile} />
+          <ProfilePage
+            profile={profile}
+            onSaveProfile={saveProfile}
+            onUpdateProfile={updateProfile}
+            onBack={() => setTab('settings')}
+          />
         )}
-        {tab === 'settings' && <SettingsPage profile={profile} onUpdateProfile={updateProfile} />}
+        {tab === 'settings' && (
+          <SettingsPage profile={profile} onUpdateProfile={updateProfile} onOpenProfile={() => setTab('profile')} />
+        )}
       </main>
       <BottomNav tab={tab} onChange={setTab} onAddFood={requestAddFood} />
     </div>

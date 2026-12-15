@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, Home, Plus, Settings, User } from 'lucide-react';
+import { CalendarDays, Dumbbell, Home, Plus, Settings } from 'lucide-react';
 import { haptic } from '../lib/haptics';
 
-export type Tab = 'today' | 'history' | 'profile' | 'settings';
+export type Tab = 'today' | 'history' | 'train' | 'profile' | 'settings';
 
 interface TabDef {
   id: Tab;
@@ -15,10 +15,14 @@ const LEFT_TABS: TabDef[] = [
   { id: 'history', label: 'History', icon: CalendarDays },
 ];
 
+// Profile has no slot of its own (two tabs each side keep the + centred); it opens from
+// Settings, so Settings stays highlighted while it is on screen.
 const RIGHT_TABS: TabDef[] = [
-  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'train', label: 'Train', icon: Dumbbell },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
+
+const isActive = (id: Tab, tab: Tab) => tab === id || (id === 'settings' && tab === 'profile');
 
 interface BottomNavProps {
   tab: Tab;
@@ -47,15 +51,15 @@ export function BottomNav({ tab, onChange, onAddFood }: BottomNavProps) {
   const renderTab = ({ id, label, icon: Icon }: TabDef) => (
     <button
       key={id}
-      className={`nav-item${tab === id ? ' active' : ''}`}
+      className={`nav-item${isActive(id, tab) ? ' active' : ''}`}
       onClick={() => {
         if (id !== tab) haptic('light');
         onChange(id);
       }}
-      aria-current={tab === id ? 'page' : undefined}
+      aria-current={isActive(id, tab) ? 'page' : undefined}
       type="button"
     >
-      <Icon size={20} strokeWidth={tab === id ? 2 : 1.5} />
+      <Icon size={20} strokeWidth={isActive(id, tab) ? 2 : 1.5} />
       <span>{label}</span>
     </button>
   );
